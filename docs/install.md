@@ -321,6 +321,7 @@ mailctl mcp uninstall
 From a checkout, `./uninstall.sh` is the same script. Notes:
 
 - `mailctl mcp uninstall` disconnects every AI app and turns off remote access. The uninstaller refuses to run while remote access is still set up.
+- If you added MailCTL to the [Gemini app for Mac](mcp.md#gemini-app-for-mac), remove it there too. `mailctl mcp uninstall` cannot.
 - If you use the Claude Code plugin, run `claude plugin uninstall mailctl@mailctl` first. Until then, `mailctl mcp uninstall` reports an error for Claude Code and still disconnects the other apps.
 - Claude Code and Codex are disconnected with their own commands. If `claude` or `codex` is not on your `PATH`, MailCTL says the app was not disconnected and names the command to run later.
 - The uninstaller needs the installed app and the install record. It removes the app, the commands, and the background service, and only the files that still match the record. If one changed, it stops and names it.

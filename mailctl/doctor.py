@@ -689,7 +689,7 @@ def _agent_note(checks: list[dict[str, Any]]) -> str:
     else:
         parts.append("Use access.effective as the authoritative readiness result.")
     parts.append(
-        "Never grant Full Disk Access to Terminal, Python, Codex, Claude, or Grok Build. "
+        "Never grant Full Disk Access to Terminal, Python, Codex, Claude, Grok Build, or Antigravity. "
         "The host is the only privacy target."
     )
     return _strip_doctor_loop(" ".join(parts))

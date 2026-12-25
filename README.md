@@ -2,7 +2,7 @@
 
 ![MailCTL in Terminal: its banner, then the Primary inbox](https://cdn.macstories.net/images/uploads/2026/11/10/mailctl-terminal-hero-1794309052226-4654d3217d.png)
 
-MailCTL gives you – and your AI agents – full control of Apple Mail on your Mac. You can read, search, and organize your mail from Terminal, connect it to Claude, Codex, Grok Build, and other AI apps, and let them save drafts for you to review.
+MailCTL gives you – and your AI agents – full control of Apple Mail on your Mac. You can read, search, and organize your mail from Terminal, connect it to Claude, Codex, Grok Build, Antigravity, and other AI apps, and let them save drafts for you to review.
 
 I built MailCTL because I wanted my agents to work with the mail that's already on my Mac: every account I've added to Apple Mail, plus the categories, summaries, and time-sensitive markers Apple Intelligence adds to it. I didn't want to hand my email to yet another service to get there. MailCTL reads Mail's own database on your Mac (without ever changing it) and asks Mail itself to make changes, so archiving a message or saving a draft from Terminal works just like doing it in Mail.
 
@@ -91,9 +91,11 @@ There are a few limits, too. Archive and move don't work on Gmail accounts, beca
 MailCTL includes an MCP server (MCP, or Model Context Protocol, is the standard AI apps use to call tools). Setup offers to connect the AI apps it finds on your Mac, or you can do it yourself:
 
 ```bash
-mailctl mcp install     # Claude Code, Claude Desktop, Codex, and Grok Build, if you have them
+mailctl mcp install     # Claude Code, Claude Desktop, Codex, Grok Build, and Antigravity, if you have them
 mailctl mcp status      # which apps are connected
 ```
+
+The Gemini app for Mac works too, but you [add MailCTL in its settings](docs/mcp.md#gemini-app-for-mac).
 
 AI apps get 40 tools. They can search and read your mail, threads, and attachments, see Mail's categories and Apple Intelligence summaries, and check what Mail marked as time-sensitive or set to Remind Me. They can also archive, move, flag, and mark messages, create mailboxes, turn rules on and off, and save new messages, replies, and forwards as drafts. None of them can send. Apps that support the newest parts of MCP also get MailCTL's agent skill, can upload files straight into a draft, and don't have to wait on a slow search: it keeps running as a task they can check on.
 

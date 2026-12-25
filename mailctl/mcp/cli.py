@@ -21,7 +21,7 @@ def register_mcp_command(sub: argparse._SubParsersAction) -> argparse.ArgumentPa
             "The server speaks MCP on stdin/stdout and runs each tool through the same mailctl CLI\n"
             "and signed Capability Host as a terminal session. Client configs always point at the\n"
             "absolute mailctl launcher. Claude Code and Codex are registered through their own\n"
-            "CLIs; Claude Desktop and Grok Build by merging their config file.\n\n"
+            "CLIs; Claude Desktop, Grok Build, and Antigravity by merging their config file.\n\n"
             "install tailscale serves the same tools to your other devices over your Tailscale\n"
             "network: a token-protected HTTPS endpoint that only tailnet devices can reach.\n"
             "Funnel is never used."
@@ -58,7 +58,7 @@ def register_mcp_command(sub: argparse._SubParsersAction) -> argparse.ArgumentPa
         help="Connect MailCTL to AI apps",
         description=(
             "Register the server with Claude Code, Claude Desktop (Cowork uses Desktop's servers), Codex, "
-            "or Grok Build (formerly Cursor). With no client names, every detected primary app is connected; with none detected, "
+            "Grok Build (formerly Cursor), or Antigravity. With no client names, every detected primary app is connected; with none detected, "
             "nothing changes. "
             "`install tailscale` (also `--client tailscale`) serves the tools to your other devices."
         ),
@@ -67,7 +67,7 @@ def register_mcp_command(sub: argparse._SubParsersAction) -> argparse.ArgumentPa
         "clients_pos",
         nargs="*",
         metavar="CLIENT",
-        help="claude-code, claude-desktop, codex, grok-build, or tailscale",
+        help="claude-code, claude-desktop, codex, grok-build, antigravity, or tailscale",
     )
     install.add_argument("--client", dest="clients_flag", action="append", help="Same as positional CLIENT")
     install.add_argument("--yes", action="store_true", help="Accepted for scripts; install never asks")
@@ -261,11 +261,13 @@ def run_status(json_mode: bool) -> int:
 
 
 def _print_connections(payload: dict[str, Any], tailscale_mod: Any) -> None:
-    from .installers import CLIENT_LABELS
+    from .installers import CLIENT_LABELS, TURNED_OFF_NOTE
 
     for client in payload.get("clients") or []:
         if client.get("plugin"):
             state = f"connected through the {client['plugin']} plugin"
+        elif client.get("disabled"):
+            state = "connected, but turned off"
         elif client["configured"]:
             state = "connected"
         elif client["detected"]:
@@ -275,6 +277,8 @@ def _print_connections(payload: dict[str, Any], tailscale_mod: Any) -> None:
         print(f"  {CLIENT_LABELS[client['id']] + ':':<16}{state}")
         if client.get("duplicate"):
             print("    It also has a separate mailctl connection. Run `mailctl mcp install claude-code` to remove it.")
+        if client.get("disabled"):
+            print(f"    {TURNED_OFF_NOTE}")
     print(f"  {tailscale_mod.CLIENT_NAME}: {tailscale_mod.state_text(payload.get('tailscale') or {})}")
 
 

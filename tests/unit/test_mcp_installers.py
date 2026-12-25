@@ -1,9 +1,9 @@
 """Cover `mailctl mcp install` and `mailctl mcp uninstall`.
 
 These are the commands that point an AI client — Claude Code, Codex, Claude
-Desktop, Grok Build — at this Mac's MailCTL MCP server. Two of the four write a
-JSON config file that belongs to the client and holds the client's other
-settings as well. Getting that merge wrong loses a person's settings, and
+Desktop, Grok Build, Antigravity — at this Mac's MailCTL MCP server. Three of the
+five write a JSON config file that belongs to the client and holds the client's
+other settings as well. Getting that merge wrong loses a person's settings, and
 there is no undo. Nothing here touches a real config file or a real CLI:
 HOME points at a temporary directory and every subprocess is faked.
 """
@@ -70,6 +70,10 @@ def grok_build_config(home: Path) -> Path:
     return home / ".cursor" / "mcp.json"
 
 
+def antigravity_config(home: Path) -> Path:
+    return home / ".gemini" / "config" / "mcp_config.json"
+
+
 # --- which clients are on this Mac -------------------------------------------
 
 
@@ -99,11 +103,32 @@ def test_detected_ids_finds_grok_build_by_its_folder(home):
     assert installers.detected_ids() == ["grok-build"]
 
 
+def test_detected_ids_finds_antigravity_by_the_cli(home, monkeypatch):
+    monkeypatch.setattr(installers, "which", lambda name: "/usr/bin/agy" if name == "agy" else None)
+    assert installers.detected_ids() == ["antigravity"]
+
+
+@pytest.mark.parametrize("folder", ["antigravity", "antigravity-cli"])
+def test_detected_ids_finds_antigravity_by_its_folder(home, folder):
+    # `agy` installs into ~/.local/bin, which is not always on PATH.
+    (home / ".gemini" / folder).mkdir(parents=True)
+    assert installers.detected_ids() == ["antigravity"]
+
+
+def test_detected_ids_does_not_take_gemini_cli_for_antigravity(home):
+    # Gemini CLI keeps its settings in ~/.gemini too.
+    (home / ".gemini").mkdir()
+    (home / ".gemini" / "settings.json").write_text("{}", encoding="utf-8")
+    assert installers.detected_ids() == []
+
+
 def test_detected_ids_keeps_a_stable_order(home, monkeypatch):
     monkeypatch.setattr(installers, "which", lambda name: f"/usr/bin/{name}")
     desktop_config(home).parent.mkdir(parents=True)
     grok_build_config(home).parent.mkdir(parents=True)
-    assert installers.detected_ids() == ["claude-code", "codex", "claude-desktop", "grok-build"]
+    assert installers.detected_ids() == [
+        "claude-code", "codex", "claude-desktop", "grok-build", "antigravity",
+    ]
 
 
 # --- merging into a client's config file --------------------------------------
@@ -350,7 +375,7 @@ def test_codex_dry_run_runs_nothing(home, runs, monkeypatch):
     assert runs["calls"] == []
 
 
-# --- install: the two config-file clients --------------------------------------
+# --- install: the three config-file clients ------------------------------------
 
 
 def test_claude_desktop_install_writes_the_config(home, runs):
@@ -387,6 +412,90 @@ def test_installing_twice_changes_nothing_the_second_time(home, runs):
     installers.install_client("grok-build")
     assert installers.install_client("grok-build")["changed"] is False
     assert preferences.mcp_installed_clients() == ["grok-build"]
+
+
+def test_antigravity_install_writes_the_config_the_app_and_agy_share(home, runs):
+    entry = installers.install_client("antigravity")
+    assert entry["ok"] is True
+    written = json.loads(antigravity_config(home).read_text())["mcpServers"][SERVER_NAME]
+    assert written == {"command": str(home / "bin" / "mailctl"), "args": ["mcp", "serve"]}
+    assert runs["calls"] == []
+    assert preferences.mcp_installed_clients() == ["antigravity"]
+
+
+def test_antigravity_dry_run_writes_nothing(home, runs):
+    entry = installers.install_client("antigravity", dry_run=True)
+    assert entry["dryRun"] is True and entry["path"] == str(antigravity_config(home))
+    assert not antigravity_config(home).exists()
+    assert preferences.mcp_installed_clients() == []
+
+
+def _antigravity_entry(home: Path, entry: object) -> Path:
+    path = antigravity_config(home)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"mcpServers": {"other": {"command": "/bin/other"}, SERVER_NAME: entry}}), encoding="utf-8")
+    return path
+
+
+def test_antigravity_install_keeps_what_the_person_set_in_antigravity(home, runs):
+    """Antigravity saves its own switches inside the server's entry. Dropping them
+    would turn tools the person had turned off back on."""
+    switches = {
+        "disabled": False, "enabledTools": ["mailctl_search"], "disabledTools": ["mailctl_archive"],
+        "tools": {"mailctl_search": {"eager": True}}, "timeoutSeconds": 600,
+    }
+    path = _antigravity_entry(home, {"command": "/old/mailctl", "args": ["mcp", "serve", "--isolate"], **switches})
+    assert installers.install_client("antigravity")["changed"] is True
+    assert json.loads(path.read_text())["mcpServers"] == {
+        "other": {"command": "/bin/other"},
+        SERVER_NAME: {"command": str(home / "bin" / "mailctl"), "args": ["mcp", "serve"], **switches},
+    }
+    assert installers.install_client("antigravity")["changed"] is False
+
+
+@pytest.mark.parametrize("transport", [
+    {"serverUrl": "https://my-mac.example.ts.net/mailctl"},
+    {"url": "https://my-mac.example.ts.net/mailctl"},
+    {"command": "/old/mailctl", "serverUrl": "https://my-mac.example.ts.net/mailctl"},
+    {"command": "", "url": "https://my-mac.example.ts.net/mailctl"},
+])
+def test_antigravity_install_leaves_nothing_of_a_remote_entry(home, runs, transport):
+    """An entry has one transport, and a token has no business in a local one."""
+    path = _antigravity_entry(home, {**transport, "headers": {"Authorization": "Bearer x"}, "disabledTools": ["mailctl_archive"]})
+    installers.install_client("antigravity")
+    assert json.loads(path.read_text())["mcpServers"][SERVER_NAME] == {
+        "command": str(home / "bin" / "mailctl"), "args": ["mcp", "serve"], "disabledTools": ["mailctl_archive"],
+    }
+
+
+@pytest.mark.parametrize("broken", [None, "mailctl", []])
+def test_antigravity_install_repairs_an_entry_that_is_not_an_object(home, runs, broken):
+    path = _antigravity_entry(home, broken)
+    assert installers.install_client("antigravity")["ok"] is True
+    assert json.loads(path.read_text())["mcpServers"][SERVER_NAME]["command"] == str(home / "bin" / "mailctl")
+
+
+def test_antigravity_install_leaves_a_file_it_cannot_read_alone(home, runs):
+    path = antigravity_config(home)
+    path.parent.mkdir(parents=True)
+    path.write_text("{ not json", encoding="utf-8")
+    entry = installers.install_client("antigravity")
+    assert entry["ok"] is False and str(path) in entry["error"]
+    assert path.read_text() == "{ not json"
+    assert preferences.mcp_installed_clients() == []
+
+
+def test_mailctl_turned_off_in_antigravity_stays_off_and_is_reported(home, runs, capsys):
+    """`status` called it connected, although Antigravity offered none of the tools."""
+    path = _antigravity_entry(home, {"command": "/old/mailctl", "args": ["mcp", "serve"], "disabled": True})
+    entry = installers.install_client("antigravity")
+    written = json.loads(path.read_text())["mcpServers"][SERVER_NAME]
+    assert written["disabled"] is True and written["command"] == str(home / "bin" / "mailctl")
+    assert "turned off" in entry["note"]
+    clients = {item["id"]: item for item in installers.status()["clients"]}
+    assert clients["antigravity"]["configured"] is True and clients["antigravity"]["disabled"] is True
+    assert mcp_cli.run_status(False) == 0
+    assert "connected, but turned off" in capsys.readouterr().out
 
 
 # --- install: Tailscale and the unknown client ---------------------------------
@@ -465,7 +574,7 @@ def test_uninstall_with_nothing_connected_is_not_an_error(home, runs, capsys):
     args = argparse.Namespace(clients_pos=[], dry_run=False)
     assert mcp_cli.run_uninstall(args, False) == 0
     out = capsys.readouterr().out
-    assert out.count(": not connected\n") == 4
+    assert out.count(": not connected\n") == 5
 
 
 def test_uninstall_claude_code_forgets_the_client(home, runs, monkeypatch):
@@ -530,6 +639,19 @@ def test_uninstall_grok_build_keeps_other_servers(home, runs):
     assert after == {"other": {"command": "/bin/other"}}
 
 
+def test_uninstall_antigravity_keeps_other_servers(home, runs):
+    installers.install_client("antigravity")
+    path = antigravity_config(home)
+    data = json.loads(path.read_text())
+    data["mcpServers"]["other"] = {"command": "/bin/other"}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert installers.uninstall_client("antigravity", dry_run=True)["dryRun"] is True
+    assert SERVER_NAME in json.loads(path.read_text())["mcpServers"]
+    assert installers.uninstall_client("antigravity")["changed"] is True
+    assert json.loads(path.read_text())["mcpServers"] == {"other": {"command": "/bin/other"}}
+    assert preferences.mcp_installed_clients() == []
+
+
 def test_uninstall_tailscale_forgets_the_client(home, monkeypatch):
     monkeypatch.setattr(installers.tailscale, "remove", lambda: {"ok": True})
     preferences.add_mcp_client("tailscale")
@@ -578,7 +700,7 @@ def test_uninstall_targets_adds_tailscale_when_it_is_set_up(home, monkeypatch):
 
 
 def test_install_detected_changes_nothing_when_no_app_is_found(home, runs):
-    """It used to configure all four apps, creating config files for apps that were not there."""
+    """It used to configure every app, creating config files for apps that were not there."""
     result = installers.install_detected(yes=True, dry_run=False)
     assert result["ok"] is True and result["clients"] == []
     assert "mailctl mcp install claude-code" in result["note"]
@@ -621,6 +743,15 @@ def test_status_does_not_trust_a_stale_registration_record(home):
     preferences.add_mcp_client("grok-build")
     clients = {item["id"]: item for item in installers.status()["clients"]}
     assert clients["grok-build"] == {"id": "grok-build", "detected": False, "configured": False}
+
+
+def test_status_reads_antigravitys_own_config(home, runs):
+    grok_build_config(home).parent.mkdir()
+    grok_build_config(home).write_text(json.dumps({"mcpServers": {SERVER_NAME: {}}}), encoding="utf-8")
+    assert installers.client_configured("antigravity") is False
+    installers.install_client("antigravity")
+    clients = {item["id"]: item for item in installers.status()["clients"]}
+    assert clients["antigravity"] == {"id": "antigravity", "detected": False, "configured": True}
 
 
 def test_grok_build_is_found_when_only_its_terminal_command_is_installed(home):

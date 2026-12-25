@@ -317,3 +317,18 @@ def test_existing_connections_skip_prompts_without_a_record(monkeypatch):
     monkeypatch.setattr(installers, "install_client", forbidden)
     result = onboard._connect_apps(json_mode=False, yes=False)
     assert result["clients"][0]["note"] == "already connected"
+
+
+def test_setup_says_when_a_connected_app_has_mailctl_turned_off(monkeypatch, tmp_path, capsys) -> None:
+    config = tmp_path / ".gemini" / "config" / "mcp_config.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"mcpServers": {"mailctl": {"command": "/bin/mailctl", "disabled": true}}}', encoding="utf-8")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _, installs = _run(
+        monkeypatch, tmp_path, answers=[], tailscale_view={"installed": False},
+        detected=["codex", "antigravity"], installed=["codex", "antigravity"],
+    )
+    assert installs == []
+    out = capsys.readouterr().out
+    assert "Codex (already connected)\n" in out
+    assert "Antigravity (already connected, but turned off)\n" in out

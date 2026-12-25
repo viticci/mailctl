@@ -17,12 +17,13 @@ from .catalog import MCP_TOOL_NAMES
 from . import launcher as launcher_mod
 from . import tailscale
 
-PRIMARY_CLIENTS = ("claude-code", "codex", "claude-desktop", "grok-build")
+PRIMARY_CLIENTS = ("claude-code", "codex", "claude-desktop", "grok-build", "antigravity")
 CLIENT_LABELS = {
     "claude-code": "Claude Code",
     "codex": "Codex",
     "claude-desktop": "Claude Desktop",
     "grok-build": "Grok Build",
+    "antigravity": "Antigravity",
     "tailscale": "Your other devices (Tailscale)",
 }
 
@@ -75,6 +76,15 @@ def _grok_build_config() -> Path:
     return Path.home() / ".cursor" / "mcp.json"
 
 
+def _antigravity_config() -> Path:
+    """The one file the Antigravity app and its `agy` command both read.
+
+    The Gemini app for Mac reads it too, but its sandbox stops MailCTL from
+    starting, so this entry does not connect Gemini. docs/mcp.md has the steps.
+    """
+    return Path.home() / ".gemini" / "config" / "mcp_config.json"
+
+
 def detected_ids() -> list[str]:
     found: list[str] = []
     if which("claude"):
@@ -86,6 +96,10 @@ def detected_ids() -> list[str]:
         found.append("claude-desktop")
     if _grok_build_config().parent.is_dir() or (Path.home() / ".grok").is_dir():
         found.append("grok-build")
+    # Not ~/.gemini itself: Gemini CLI has that folder too.
+    gemini = Path.home() / ".gemini"
+    if which("agy") or (gemini / "antigravity").is_dir() or (gemini / "antigravity-cli").is_dir():
+        found.append("antigravity")
     return found
 
 
@@ -150,6 +164,33 @@ def _merge_json(path: Path, server: dict[str, Any], *, remove: bool = False) -> 
         except (OSError, ValueError) as exc:
             return {"ok": False, "path": str(path), "changed": False, "error": f"{path} could not be written: {exc}"}
     return {"ok": True, "path": str(path), "changed": changed}
+
+
+# What Antigravity itself saves in a server's entry. The rest of the entry says
+# how to start or reach the server, which is for MailCTL to write.
+ANTIGRAVITY_SETTINGS = ("disabled", "enabledTools", "disabledTools", "tools", "timeoutSeconds")
+TURNED_OFF_NOTE = (
+    "MailCTL is turned off in Antigravity. Turn it on in Antigravity's MCP settings, "
+    f"or run `agy mcp enable {SERVER_NAME}`."
+)
+
+
+def _antigravity_settings() -> dict[str, Any]:
+    """The settings Antigravity saved for MailCTL. Raises ConfigFileError."""
+    current = _read_config(_antigravity_config()).get("mcpServers", {}).get(SERVER_NAME)
+    if not isinstance(current, dict):
+        return {}
+    return {key: current[key] for key in ANTIGRAVITY_SETTINGS if key in current}
+
+
+def turned_off(client: str) -> bool:
+    """Connected, but switched off in the app. Only Antigravity records that where MailCTL looks."""
+    if client != "antigravity":
+        return False
+    try:
+        return _antigravity_settings().get("disabled") is True
+    except ConfigFileError:
+        return False
 
 
 def copy_text(text: str) -> bool:
@@ -300,6 +341,21 @@ def install_client(client: str, *, yes: bool = False, dry_run: bool = False, por
             entry["note"] = "Grok Build connects by itself. Start a new `grok` session to use it in Terminal."
             preferences.add_mcp_client(client)
         return entry
+    if client == "antigravity":
+        path = _antigravity_config()
+        if dry_run:
+            return {**entry, "ok": True, "dryRun": True, "path": str(path)}
+        try:
+            settings = _antigravity_settings()
+        except ConfigFileError as exc:
+            return {**entry, "path": str(path), "changed": False, "error": str(exc)}
+        merged = _merge_json(path, {"command": str(launcher), "args": ["mcp", "serve"], **settings})
+        entry.update(merged)
+        if merged["ok"]:
+            entry["note"] = (TURNED_OFF_NOTE if settings.get("disabled") is True
+                             else "Restart Antigravity, or start a new `agy` session, to load the tools.")
+            preferences.add_mcp_client(client)
+        return entry
     return {**entry, "error": f"unknown client {client}"}
 
 
@@ -382,6 +438,14 @@ def uninstall_client(client: str, *, dry_run: bool = False) -> dict[str, Any]:
         if merged["ok"]:
             preferences.remove_mcp_client(client)
         return {"client": client, **merged}
+    if client == "antigravity":
+        path = _antigravity_config()
+        if dry_run:
+            return {"client": client, "ok": True, "dryRun": True}
+        merged = _merge_json(path, {}, remove=True)
+        if merged["ok"]:
+            preferences.remove_mcp_client(client)
+        return {"client": client, **merged}
     return {"client": client, "ok": False, "error": f"unknown client {client}"}
 
 
@@ -393,7 +457,7 @@ def install_detected(*, yes: bool, dry_run: bool) -> dict[str, Any]:
             "ok": True,
             "clients": [],
             "note": "No AI app was found on this Mac, so nothing was changed. To configure one "
-            "anyway, name it: mailctl mcp install claude-code (or claude-desktop, codex, grok-build).",
+            "anyway, name it: mailctl mcp install claude-code (or claude-desktop, codex, grok-build, antigravity).",
             "tools": list(MCP_TOOL_NAMES),
         }
     results = [install_client(client, yes=yes, dry_run=dry_run) for client in clients]
@@ -415,6 +479,8 @@ def status() -> dict[str, Any]:
         entry = {"id": client_id, "detected": client_id in detected, "configured": configured}
         if plugin:
             entry.update(plugin=plugin, duplicate=_claude_user_server() is not None)
+        if configured and turned_off(client_id):
+            entry["disabled"] = True
         clients.append(entry)
     return {
         "server": SERVER_NAME,
@@ -437,8 +503,11 @@ def _standalone_configured(client: str) -> bool:
         if client in {"claude-code", "codex"}:
             binary = which("claude" if client == "claude-code" else "codex")
             return bool(binary and _run([binary, "mcp", "get", SERVER_NAME], timeout=8).returncode == 0)
-        path = (Path.home() / "Library/Application Support/Claude/claude_desktop_config.json"
-                if client == "claude-desktop" else _grok_build_config())
+        path = {
+            "claude-desktop": Path.home() / "Library/Application Support/Claude/claude_desktop_config.json",
+            "grok-build": _grok_build_config(),
+            "antigravity": _antigravity_config(),
+        }[client]
         data = json.loads(path.read_bytes().decode("utf-8-sig"))
         return isinstance(data, dict) and isinstance(data.get("mcpServers"), dict) and SERVER_NAME in data["mcpServers"]
     except (OSError, ValueError, subprocess.TimeoutExpired):

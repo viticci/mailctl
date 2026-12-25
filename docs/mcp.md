@@ -2,8 +2,8 @@
 
 MCP (Model Context Protocol) is the open protocol AI apps use to find and
 call tools. `mailctl mcp serve` gives Claude Code, Claude Desktop, Codex,
-Grok Build, Hermes, and other MCP clients 40 tools for Apple Mail. Clients on MCP
-2026-07-28 also get the [`mailctl` skill](#skill), [file
+Grok Build, Antigravity, the Gemini app for Mac, Hermes, and other MCP clients
+40 tools for Apple Mail. Clients on MCP 2026-07-28 also get the [`mailctl` skill](#skill), [file
 uploads](#upload-files) and [tasks for long calls](#long-calls), if the
 client supports them.
 
@@ -46,12 +46,13 @@ app and you named none, it changes nothing and says to name one.
 | Codex | `codex` | Runs `codex mcp add`. |
 | Claude Desktop | `claude-desktop` | Adds an entry to `~/Library/Application Support/Claude/claude_desktop_config.json`. Restart Claude Desktop. |
 | Grok Build (formerly Cursor) | `grok-build` | Adds an entry to `~/.cursor/mcp.json`. See [Grok Build](#grok-build). |
+| Antigravity | `antigravity` | Adds an entry to `~/.gemini/config/mcp_config.json`. See [Antigravity](#antigravity). |
 
 Every entry uses the absolute path of `mailctl`, so apps that start with
 a short `PATH` can still find it.
 
-For Claude Desktop and Grok Build, MailCTL edits a JSON file that holds your
-other settings too. If it cannot read that file as one JSON object (it
+For Claude Desktop, Grok Build, and Antigravity, MailCTL edits a JSON file
+that holds your other settings too. If it cannot read that file as one JSON object (it
 is not valid JSON, is a link, is not UTF-8, or has an `mcpServers` value
 that is not an object), it leaves the file unchanged and names it in the
 error. A UTF-8 byte-order mark is fine. For Claude Code, `uninstall`
@@ -60,12 +61,15 @@ project's `.mcp.json`. Claude Code and Codex are connected and
 disconnected with their own commands: when `claude` or `codex` is not on
 your `PATH`, MailCTL reports an error and prints the command to run later.
 
+The Gemini app for Mac needs one of its own settings turned on, so you add
+MailCTL [in the app](#gemini-app-for-mac).
+
 For any other client, `mailctl mcp config` prints a JSON `mcpServers`
 entry. Add `--format toml` for a TOML block, or `--copy` to put it on the
 clipboard. [Hermes](../integrations/hermes/README.md) has its own guide.
 
-`mailctl mcp uninstall` with no name disconnects every app and also stops
-the Tailscale endpoint. Name the apps to remove only those.
+`mailctl mcp uninstall` with no name disconnects every app in the table and
+also stops the Tailscale endpoint. Name the apps to remove only those.
 
 After you upgrade MailCTL, restart each AI app or start a new session. A
 server that was already running keeps the version it started with.
@@ -89,6 +93,61 @@ One entry covers both parts of Grok Build:
   `mailctl` is not there. If `grok inspect` says `[disabled]`, you turned
   off Cursor's servers for `grok`; run `grok mcp add mailctl --
   ~/bin/mailctl mcp serve` instead.
+
+### Antigravity
+
+The Antigravity app, its IDE, and its `agy` command read the same file,
+`~/.gemini/config/mcp_config.json`, so one entry covers them all:
+
+- **The app and the IDE** load the tools the next time they start.
+- **The `agy` command** loads them in a new session. In one that is already
+  open, type `/mcp`. `agy mcp list` shows whether `mailctl` is enabled.
+
+Antigravity saves its own settings for a server in the same entry:
+`disabled`, `enabledTools`, `disabledTools`, `tools`, and `timeoutSeconds`.
+Running `mailctl mcp install antigravity` again keeps those and replaces the
+rest. If you turned MailCTL off in Antigravity it stays off, and `install` and
+`mailctl mcp status` tell you how to turn it on.
+
+### Gemini app for Mac
+
+`mailctl mcp install` does not connect the Gemini app. The app does read
+Antigravity's `~/.gemini/config/mcp_config.json`, but its sandbox stops the
+`mailctl` entry there from starting. Add MailCTL in the app instead, where you
+can turn on **Allow full file access**:
+
+1. In Gemini, open **Settings → Personal Intelligence** and click **Manage**
+   next to **Connected Apps**. Then click **+ Custom** and choose
+   **Local MCP**.
+2. For **Name**, type `MailCTL`, and add a short **Description**.
+3. For **Command**, paste what this prints in Terminal:
+
+   ```bash
+   echo "$HOME/bin/mailctl mcp serve"
+   ```
+
+   If you installed MailCTL somewhere else, the last line of `mailctl mcp
+   status` has the command.
+
+4. Turn on **Allow full file access**. Without it, Gemini's sandbox stops
+   `mailctl` from starting and the form says **Couldn't start server**. This
+   lifts Gemini's own file limits for MailCTL's server. It is not a macOS
+   permission: MailCTL Capability Host still holds the access to Mail's data,
+   and Gemini reaches your mail through MailCTL's tools.
+5. Click **Next**, read what Gemini asks you to approve, and connect.
+
+To use it, start a new chat, type `@`, and choose **MailCTL**. If you don't
+choose it, Gemini may answer that it cannot reach your mail without ever
+calling MailCTL. Gemini's settings say local MCP tools also run in Task mode.
+
+If Antigravity is connected too, Gemini also finds that `mailctl` entry and
+fails to start it. This does not affect the one you added. Leave the entry in
+place, because Antigravity uses it.
+
+To disconnect, remove MailCTL on the same page. `mailctl mcp uninstall` and
+`mailctl mcp status` do not cover the connection you added in Gemini.
+
+These steps are from version 1.159 of the app.
 
 ### Claude Code plugin
 

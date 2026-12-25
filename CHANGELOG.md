@@ -2,6 +2,11 @@
 
 All notable changes to MailCTL are recorded here. MailCTL uses semantic versioning.
 
+## Unreleased
+
+- **Antigravity is one of the apps MailCTL connects.** Guided setup and `mailctl mcp install` find it, and one entry covers both the Antigravity app and its `agy` command. Installing again keeps what you set for MailCTL in Antigravity, such as tools you turned off.
+- The MCP guide explains how to add MailCTL to the Gemini app for Mac, which has to be done in the app.
+
 ## 1.0.1 – 2026-12-23
 
 - **`mailctl` now works when you type it after installing.** The command goes into `~/bin`, which Terminal doesn't search on a new Mac, so typing `mailctl` could say "command not found" even though the install had worked. AI apps were not affected. Guided setup now asks "Add mailctl to Terminal's PATH?", and yes is the default. It adds one line to your shell's profile, puts `~/bin` last so typing `mail` still runs the Mac's own command, and doesn't ask when the folder is already set up.

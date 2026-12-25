@@ -8,7 +8,7 @@ rules, and [SECURITY.md](../SECURITY.md) says what the split protects.
 ## Components
 
 ```text
-AI app (Claude Code, Claude Desktop, Codex, Grok Build, other MCP clients)
+AI app (Claude Code, Claude Desktop, Codex, Grok Build, Antigravity, other MCP clients)
   -> mailctl mcp serve            stdio; the AI app launches this
        -> mailctl <command> --json
 

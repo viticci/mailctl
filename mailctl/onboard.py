@@ -53,13 +53,15 @@ def _guidance(fda: str) -> str:
             "On macOS 27.3 and later, click Choose Folders, then the + inside the sheet that opens, once each "
             "for ~/Library/Mail, ~/Library/Accounts and ~/Library/Containers/com.apple.mail. "
             "Or turn on Full Disk Access instead (Bypass System Protections), the only option before "
-            "27.3. Never grant either to Terminal, Python, Codex, Claude, or Grok Build."
+            "27.3. Never grant either to Terminal, Python, Codex, Claude, Grok Build, or Antigravity."
         )
     return ""
 
 
 def _connect_apps(*, json_mode: bool, yes: bool) -> dict[str, Any]:
-    from .mcp.installers import CLIENT_LABELS, client_configured, detected_ids, install_client
+    from .mcp.installers import (
+        CLIENT_LABELS, TURNED_OFF_NOTE, client_configured, detected_ids, install_client, turned_off,
+    )
 
     detected = detected_ids()
     installed = {client for client in detected if client_configured(client)}
@@ -82,7 +84,7 @@ def _connect_apps(*, json_mode: bool, yes: bool) -> dict[str, Any]:
         mcp["status"] = "none"
         mcp["message"] = (
             "No supported AI app was detected (Claude Code, Claude Desktop, "
-            f"Codex, Grok Build). Run {_command()} mcp install later."
+            f"Codex, Grok Build, Antigravity). Run {_command()} mcp install later."
         )
         if not json_mode:
             print()
@@ -93,8 +95,11 @@ def _connect_apps(*, json_mode: bool, yes: bool) -> dict[str, Any]:
         print()
         print("Connect your AI apps")
         for item in detected:
-            mark = " (already connected)" if item in installed else ""
+            off = item in installed and turned_off(item)
+            mark = " (already connected, but turned off)" if off else " (already connected)" if item in installed else ""
             print(f"  {CLIENT_LABELS.get(item, item)}{mark}")
+            if off:
+                print(f"    {TURNED_OFF_NOTE}")
     results: list[dict[str, Any]] = []
     for item in detected:
         name = CLIENT_LABELS.get(item, item)
