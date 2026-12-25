@@ -25,6 +25,8 @@ def test_a_replaced_install_ends_by_saying_open_ai_apps_may_refuse_changes_until
     assert "Installed MailCTL 1.0.0" in replaced
     assert "Reconnect" in replaced and "may be refused (client_outdated)" in replaced
     assert "nothing in Mail is touched" in replaced and "every change" not in replaced
+    # The installer does not know whether there are any (issue #2).
+    assert "any AI connections" in replaced and "existing AI connections" not in replaced
     first = " ".join(installer.closing_lines("1.0.0", replaced=False))
     assert first == "Installed MailCTL 1.0.0."
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -332,3 +333,55 @@ def test_setup_says_when_a_connected_app_has_mailctl_turned_off(monkeypatch, tmp
     out = capsys.readouterr().out
     assert "Codex (already connected)\n" in out
     assert "Antigravity (already connected, but turned off)\n" in out
+
+
+def _antigravity_turned_off(monkeypatch, tmp_path) -> None:
+    config = tmp_path / ".gemini" / "config" / "mcp_config.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"mcpServers": {"mailctl": {"command": "/bin/mailctl", "disabled": true}}}', encoding="utf-8")
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+
+@pytest.mark.parametrize("flags", [["--json"], ["--json", "--yes"]])
+def test_json_setup_says_when_a_connected_app_has_mailctl_turned_off(monkeypatch, tmp_path, capsys, flags) -> None:
+    _antigravity_turned_off(monkeypatch, tmp_path)
+    _run(
+        monkeypatch, tmp_path, answers=[], tailscale_view={"installed": False}, extra_args=flags,
+        detected=["codex", "antigravity"], installed=["codex", "antigravity"],
+    )
+    codex, antigravity = json.loads(capsys.readouterr().out)["mcp"]["clients"]
+    assert "disabled" not in codex and antigravity["disabled"] is True
+
+
+def _setup_without_apps(monkeypatch, tmp_path, capsys) -> str:
+    """What `onboard --no-mcp`, the setup an upgrade runs, prints with the apps' settings under tmp_path."""
+    for name in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "MAILCTL_CONFIG_DIR", "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _run(monkeypatch, tmp_path, answers=[], tailscale_view={}, detected=[], extra_args=["--no-mcp"])
+    return capsys.readouterr().out
+
+
+def test_setup_that_skips_ai_apps_says_when_none_is_connected(monkeypatch, tmp_path, capsys) -> None:
+    """Installing again after a setup that never reached the AI apps skipped them without a word (issue #2)."""
+    (tmp_path / ".codex").mkdir()
+    (tmp_path / ".codex" / "config.toml").write_text('# [mcp_servers.mailctl]\n# command = "/x/mailctl"\n')
+    out = _setup_without_apps(monkeypatch, tmp_path, capsys)
+    assert "MailCTL found no connected AI apps." in out and out.endswith("mailctl mcp install\n")
+
+
+@pytest.mark.parametrize("path, text", [
+    (".claude.json", '{"mcpServers": {"mailctl": {"command": "/x/mailctl"}}}'),
+    (".codex/config.toml", '[mcp_servers.mailctl]\ncommand = "/x/mailctl"\n'),
+    (".codex/config.toml", '[mcp_servers."mailctl"]\ncommand = "/x/mailctl"\n'),
+    ("Library/Application Support/Claude/claude_desktop_config.json", '{"mcpServers": {"mailctl": {}}}'),
+    (".cursor/mcp.json", '{"mcpServers": {"mailctl": {}}}'),
+    (".gemini/config/mcp_config.json", '{"mcpServers": {"mailctl": {"disabled": true}}}'),
+    (".config/mailctl/mcp-http.json", '{"token": "t", "tailscale": {"hostname": "mac.example.ts.net"}}'),
+])
+def test_setup_that_skips_ai_apps_says_nothing_when_one_is_connected(monkeypatch, tmp_path, capsys, path, text) -> None:
+    config = tmp_path / path
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(text, encoding="utf-8")
+    config.chmod(0o600)
+    assert "connected AI apps" not in _setup_without_apps(monkeypatch, tmp_path, capsys)

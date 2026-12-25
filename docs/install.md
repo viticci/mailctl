@@ -228,7 +228,7 @@ An upgrade keeps your settings, templates, AI connections, remote-access token, 
 - You can tell by the error. Its code is `client_outdated`, and its message starts with "This MailCTL client is older than MailCTL Capability Host". Reconnect or restart that app; do not reinstall. A `mailctl` command you type in a terminal starts fresh each time, so it is the new version as long as it is the installed one (`~/bin/mailctl`); a copy run from a source checkout is whatever that checkout holds.
 - If remote access is set up, the installer restarts it for you.
 
-When you upgrade with the double-click installer, setup checks permissions and reads the inbox, but does not offer AI apps or remote access again. Run `mailctl onboard` if you want those offers.
+When you upgrade with the double-click installer, setup checks permissions and reads the inbox, but does not offer AI apps or remote access again. If no AI app is connected, for example because the first setup stopped early, it says so and gives you the command. Run `mailctl onboard` if you want the offers one by one.
 
 The installer checks and stages the new app before it replaces anything. It keeps a record of the files it installed, refuses to replace one that changed since, and puts the previous version back if the new host does not start, or if you press Ctrl-C, close the Terminal window, or stop it with `kill`. The next install tidies any `.mailctl-stage-*` and `.mailctl-backup-*` folders an interrupted one left behind. One exception to "changed since": an installed app whose signature no longer verifies is replaced with the verified new copy, which is the repair `mailctl doctor` asks for.
 

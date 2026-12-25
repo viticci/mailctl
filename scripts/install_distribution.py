@@ -537,6 +537,7 @@ def install(args):
     interrupt = signal.signal(signal.SIGINT, lambda number, frame: None)
     try:
         # An upgrade checks permissions and a real read without offering new integrations.
+        # Setup says so when no AI app is connected, in case the first one never got that far.
         code = subprocess.call([str(bindir / "mailctl"), "onboard", *(["--no-mcp"] if previous else [])])
     finally:
         signal.signal(signal.SIGINT, interrupt)
@@ -719,7 +720,7 @@ def closing_lines(version, *, replaced):
     """
     lines = [f"Installed MailCTL {version}."]
     if replaced:
-        lines[0] += " Settings and existing AI connections were kept."
+        lines[0] += " Your settings and any AI connections were kept."
         lines += [
             "AI apps that were open during the install keep running the MailCTL they started with",
             "until they reconnect. Reconnect MailCTL in each app, or quit and reopen it. Until then,",

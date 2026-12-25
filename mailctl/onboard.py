@@ -65,6 +65,8 @@ def _connect_apps(*, json_mode: bool, yes: bool) -> dict[str, Any]:
 
     detected = detected_ids()
     installed = {client for client in detected if client_configured(client)}
+    # Left out for the other apps, as in `mcp status --json`.
+    disabled = {client: {"disabled": True} for client in installed if turned_off(client)}
     mcp: dict[str, Any] = {
         "title": "Connect your AI apps",
         "detected": detected,
@@ -76,7 +78,7 @@ def _connect_apps(*, json_mode: bool, yes: bool) -> dict[str, Any]:
     if json_mode and not yes:
         mcp["status"] = "plan"
         mcp["clients"] = [
-            {"id": item, "name": CLIENT_LABELS.get(item, item), "already": item in installed}
+            {"id": item, "name": CLIENT_LABELS.get(item, item), "already": item in installed, **disabled.get(item, {})}
             for item in detected
         ]
         return mcp
@@ -95,16 +97,16 @@ def _connect_apps(*, json_mode: bool, yes: bool) -> dict[str, Any]:
         print()
         print("Connect your AI apps")
         for item in detected:
-            off = item in installed and turned_off(item)
-            mark = " (already connected, but turned off)" if off else " (already connected)" if item in installed else ""
+            mark = (" (already connected, but turned off)" if item in disabled
+                    else " (already connected)" if item in installed else "")
             print(f"  {CLIENT_LABELS.get(item, item)}{mark}")
-            if off:
+            if item in disabled:
                 print(f"    {TURNED_OFF_NOTE}")
     results: list[dict[str, Any]] = []
     for item in detected:
         name = CLIENT_LABELS.get(item, item)
         if item in installed:
-            results.append({"client": item, "ok": True, "skipped": True, "note": "already connected"})
+            results.append({"client": item, "ok": True, "skipped": True, "note": "already connected", **disabled.get(item, {})})
             continue
         proceed = yes or (
             not json_mode
@@ -281,6 +283,13 @@ def run_onboard(*, json_mode: bool, no_mcp: bool = False, no_tailscale: bool = F
         return 0 if result["ok"] else 1
 
     run_doctor(json_mode=False, for_agent=True)
+    if no_mcp:
+        # An upgrade skips the AI apps, even when the first setup never got to them.
+        # The report above does not cover them, so say it here.
+        from .mcp.installers import any_connected
+
+        if not any_connected():
+            print(f"\nMailCTL found no connected AI apps. To connect the ones on this Mac, run: {_command()} mcp install")
     return 0 if result["ok"] else 1
 
 

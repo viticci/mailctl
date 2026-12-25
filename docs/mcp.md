@@ -2,8 +2,8 @@
 
 MCP (Model Context Protocol) is the open protocol AI apps use to find and
 call tools. `mailctl mcp serve` gives Claude Code, Claude Desktop, Codex,
-Grok Build, Antigravity, the Gemini app for Mac, Hermes, and other MCP clients
-40 tools for Apple Mail. Clients on MCP 2026-07-28 also get the [`mailctl` skill](#skill), [file
+Grok Build, Antigravity, Hermes, and other MCP clients 40 tools for Apple
+Mail. Clients on MCP 2026-07-28 also get the [`mailctl` skill](#skill), [file
 uploads](#upload-files) and [tasks for long calls](#long-calls), if the
 client supports them.
 
@@ -62,7 +62,7 @@ disconnected with their own commands: when `claude` or `codex` is not on
 your `PATH`, MailCTL reports an error and prints the command to run later.
 
 The Gemini app for Mac needs one of its own settings turned on, so you add
-MailCTL [in the app](#gemini-app-for-mac).
+MailCTL [in the app](#gemini-app-for-mac), if your account offers local servers.
 
 For any other client, `mailctl mcp config` prints a JSON `mcpServers`
 entry. Add `--format toml` for a TOML block, or `--copy` to put it on the
@@ -107,17 +107,23 @@ Antigravity saves its own settings for a server in the same entry:
 `disabled`, `enabledTools`, `disabledTools`, `tools`, and `timeoutSeconds`.
 Running `mailctl mcp install antigravity` again keeps those and replaces the
 rest. If you turned MailCTL off in Antigravity it stays off, and `install` and
-`mailctl mcp status` tell you how to turn it on.
+`mailctl mcp status` tell you how to turn it on. In `mailctl mcp status --json`
+and `mailctl onboard --json`, that app has `"disabled": true`.
 
 ### Gemini app for Mac
 
 `mailctl mcp install` does not connect the Gemini app. The app does read
 Antigravity's `~/.gemini/config/mcp_config.json`, but its sandbox stops the
 `mailctl` entry there from starting. Add MailCTL in the app instead, where you
-can turn on **Allow full file access**:
+can turn on **Allow full file access**.
 
-1. In Gemini, open **Settings → Personal Intelligence** and click **Manage**
-   next to **Connected Apps**. Then click **+ Custom** and choose
+Gemini doesn't offer local servers in every account. If the form asks only for
+a **Server URL**, yours doesn't have them yet, and you can't connect MailCTL
+there.
+
+1. In Gemini, open **Customize → Connectors** in the sidebar. In some
+   accounts it is **Settings → Personal Intelligence** instead: click
+   **Manage** next to **Connected Apps**. Then click **+ Custom** and choose
    **Local MCP**.
 2. For **Name**, type `MailCTL`, and add a short **Description**.
 3. For **Command**, paste what this prints in Terminal:

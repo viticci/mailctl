@@ -485,6 +485,15 @@ def test_antigravity_install_leaves_a_file_it_cannot_read_alone(home, runs):
     assert preferences.mcp_installed_clients() == []
 
 
+def test_turned_off_is_reported_when_the_antigravity_settings_are_a_link(home):
+    """MailCTL won't write through a link, but it can still read the file behind one."""
+    path = _antigravity_entry(home, {"command": "/x/mailctl", "disabled": True})
+    path.rename(home / "dotfiles.json")
+    path.symlink_to(home / "dotfiles.json")
+    entry = next(item for item in installers.status()["clients"] if item["id"] == "antigravity")
+    assert entry["configured"] is True and entry["disabled"] is True
+
+
 def test_mailctl_turned_off_in_antigravity_stays_off_and_is_reported(home, runs, capsys):
     """`status` called it connected, although Antigravity offered none of the tools."""
     path = _antigravity_entry(home, {"command": "/old/mailctl", "args": ["mcp", "serve"], "disabled": True})

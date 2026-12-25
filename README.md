@@ -95,7 +95,7 @@ mailctl mcp install     # Claude Code, Claude Desktop, Codex, Grok Build, and An
 mailctl mcp status      # which apps are connected
 ```
 
-The Gemini app for Mac works too, but you [add MailCTL in its settings](docs/mcp.md#gemini-app-for-mac).
+You can also [add MailCTL to the Gemini app for Mac](docs/mcp.md#gemini-app-for-mac), if your account offers local servers.
 
 AI apps get 40 tools. They can search and read your mail, threads, and attachments, see Mail's categories and Apple Intelligence summaries, and check what Mail marked as time-sensitive or set to Remind Me. They can also archive, move, flag, and mark messages, create mailboxes, turn rules on and off, and save new messages, replies, and forwards as drafts. None of them can send. Apps that support the newest parts of MCP also get MailCTL's agent skill, can upload files straight into a draft, and don't have to wait on a slow search: it keeps running as a task they can check on.
 

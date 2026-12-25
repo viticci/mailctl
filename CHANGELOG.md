@@ -2,10 +2,13 @@
 
 All notable changes to MailCTL are recorded here. MailCTL uses semantic versioning.
 
-## Unreleased
+## 1.1.0 – 2026-12-25
 
-- **Antigravity is one of the apps MailCTL connects.** Guided setup and `mailctl mcp install` find it, and one entry covers both the Antigravity app and its `agy` command. Installing again keeps what you set for MailCTL in Antigravity, such as tools you turned off.
-- The MCP guide explains how to add MailCTL to the Gemini app for Mac, which has to be done in the app.
+- **Antigravity is one of the apps MailCTL connects.** Guided setup and `mailctl mcp install` find it, and one entry covers both the Antigravity app and its `agy` command. Installing again keeps what you set for MailCTL in Antigravity, such as tools you turned off. If you turned MailCTL off there, setup and `mailctl mcp status` say so.
+- The MCP guide explains how to add MailCTL to the Gemini app for Mac, if your account offers local servers. It has to be done in the app.
+- **An upgrade tells you when no AI app is connected.** If the first setup stopped before it got to the AI apps, installing again skipped that step without a word, and said your "existing AI connections" were kept even when there were none. Setup now says it found none, and gives you the command to connect them ([#2](https://github.com/viticci/mailctl/issues/2)).
+
+Thanks to Chris Clements (cclements), who added Antigravity, wrote the Gemini guide, and reported the skipped step.
 
 ## 1.0.1 – 2026-12-23
 

@@ -7,6 +7,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -138,6 +139,19 @@ def _read_config(path: Path) -> dict[str, Any]:
     return data
 
 
+def _saved_servers(path: Path) -> dict[str, Any]:
+    """The servers in a client's config file, {} when there are none or the file can't be read.
+
+    For looking, not for changing: it follows symbolic links, which _read_config refuses.
+    """
+    try:
+        data = json.loads(path.read_bytes().decode("utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    servers = data.get("mcpServers") if isinstance(data, dict) else None
+    return servers if isinstance(servers, dict) else {}
+
+
 def _merge_json(path: Path, server: dict[str, Any], *, remove: bool = False) -> dict[str, Any]:
     """Add or remove MailCTL's entry under `mcpServers`, keeping everything else.
 
@@ -185,12 +199,8 @@ def _antigravity_settings() -> dict[str, Any]:
 
 def turned_off(client: str) -> bool:
     """Connected, but switched off in the app. Only Antigravity records that where MailCTL looks."""
-    if client != "antigravity":
-        return False
-    try:
-        return _antigravity_settings().get("disabled") is True
-    except ConfigFileError:
-        return False
+    entry = _saved_servers(_antigravity_config()).get(SERVER_NAME) if client == "antigravity" else None
+    return isinstance(entry, dict) and entry.get("disabled") is True
 
 
 def copy_text(text: str) -> bool:
@@ -366,9 +376,10 @@ def _cli_error(result: subprocess.CompletedProcess) -> str:
 def _codex_server() -> bool:
     path = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "config.toml"
     try:
-        return f"[mcp_servers.{SERVER_NAME}" in path.read_text(encoding="utf-8")
+        servers = tomllib.loads(path.read_text(encoding="utf-8-sig")).get("mcp_servers")
     except (OSError, ValueError):
         return False
+    return isinstance(servers, dict) and SERVER_NAME in servers
 
 
 def _uninstall_without_command(client: str, argv: list[str], connected: bool, dry_run: bool) -> dict[str, Any]:
@@ -499,19 +510,32 @@ def client_configured(client: str) -> bool:
 
 
 def _standalone_configured(client: str) -> bool:
-    try:
-        if client in {"claude-code", "codex"}:
-            binary = which("claude" if client == "claude-code" else "codex")
+    if client in {"claude-code", "codex"}:
+        binary = which("claude" if client == "claude-code" else "codex")
+        try:
             return bool(binary and _run([binary, "mcp", "get", SERVER_NAME], timeout=8).returncode == 0)
-        path = {
-            "claude-desktop": Path.home() / "Library/Application Support/Claude/claude_desktop_config.json",
-            "grok-build": _grok_build_config(),
-            "antigravity": _antigravity_config(),
-        }[client]
-        data = json.loads(path.read_bytes().decode("utf-8-sig"))
-        return isinstance(data, dict) and isinstance(data.get("mcpServers"), dict) and SERVER_NAME in data["mcpServers"]
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return False
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return False
+    return SERVER_NAME in _saved_servers({
+        "claude-desktop": Path.home() / "Library/Application Support/Claude/claude_desktop_config.json",
+        "grok-build": _grok_build_config(),
+        "antigravity": _antigravity_config(),
+    }[client])
+
+
+def any_connected() -> bool:
+    """Whether any AI app here, or remote access, is set up to use MailCTL.
+
+    Reads the settings files only. Asking `claude` or `codex` would miss a connection
+    when the command is not on PATH or is slow to answer.
+    """
+    from .http_transport import load_http_config
+
+    return bool(
+        claude_code_plugin() or _claude_user_server() or _codex_server()
+        or any(_standalone_configured(client) for client in ("claude-desktop", "grok-build", "antigravity"))
+        or (load_http_config() or {}).get("tailscale")
+    )
 
 
 def config_snippet(*, client: str = "generic", fmt: str = "json") -> dict[str, Any]:
