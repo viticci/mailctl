@@ -35,6 +35,7 @@ from mailctl.capability_policy import (
 from mailctl.mcp.catalog import TOOLS_BY_NAME, argv_for
 from mailctl.mcp.jsonrpc import INVALID_PARAMS, JsonRpcError
 from mailctl.mcp.schema import validate_arguments
+from tests.unit.move_index import MoveIndex
 
 ICLOUD = "FFFFFFFF-FFFF-4FFF-8FFF-FFFFFFFFFFFF"
 
@@ -109,9 +110,13 @@ def host(monkeypatch, tmp_path):
         "reads": [],
         "events": [],
         "raise": None,
+        "index": MoveIndex(),
     }
 
     def run_hosted(argv, **_kwargs):
+        if state["index"].is_mine(argv):
+            # The check after a move reads where the message is now, not which one to change.
+            return state["index"].answer(argv)
         state["reads"].append(list(argv))
         if argv[0] == "accounts":
             return ACCOUNTS
@@ -146,6 +151,8 @@ def host(monkeypatch, tmp_path):
             if state["counts"] and not token.isdigit():
                 payload["matches"] = len(ids)
             return payload
+        if argv[0] == "mailboxes":
+            return {"mailboxes": [row["mailbox"] for row in state["rows"].values()]}
         # Everything after the lookup names the row, never the reference.
         assert argv[1].isdigit(), f"read by reference after the lookup: {argv!r}"
         if argv[0] == "body":
@@ -163,6 +170,7 @@ def host(monkeypatch, tmp_path):
 
     def mail_event(request, **_kwargs):
         state["events"].append(request)
+        state["index"].event(request)
         if state["raise"] is not None:
             raise state["raise"]
         targets = request.get("targets") or []

@@ -21,15 +21,23 @@ ACCOUNTS = {
         {"id": "A2", "name": "Google", "addresses": ["me@gmail.example"], "gmailLabelStores": True},
         {"id": "A3", "name": "Twin", "addresses": ["a@twin.example"]},
         {"id": "A4", "name": "Twin", "addresses": ["b@twin.example"]},
+        {"id": "EX", "name": "Exchange", "addresses": ["me@exchange.example"]},
         {"id": "A5", "name": "On My Mac", "addresses": []},
     ]
 }
+
+# An Exchange mailbox's URL starts with `ews:`; every other account's does not.
+INDEX = [
+    {"account": "A1", "name": "INBOX", "url": "imap://A1/INBOX"},
+    {"account": "EX", "name": "Inbox", "url": "ews://EX/Inbox"},
+    {"account": "EX", "name": "Projects", "url": "ews://EX/Projects"},
+]
 
 
 @pytest.fixture
 def events(monkeypatch):
     sent: list[dict] = []
-    monkeypatch.setattr(broker, "run_hosted", lambda argv, **_k: ACCOUNTS)
+    monkeypatch.setattr(broker, "run_hosted", lambda argv, **_k: ACCOUNTS if argv[0] == "accounts" else {"mailboxes": INDEX})
 
     def mail_event(request, **_kwargs):
         sent.append(request)

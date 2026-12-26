@@ -121,6 +121,13 @@ def test_info_all_lists_every_row_without_content(copies):
         assert set(row) == {"id", "globalMessageId", "conversationId", "threadRef", "mailbox", "labels", "deleted"}
 
 
+def test_info_also_lists_several_references_in_one_read(copies):
+    """What the check after a move reads. A reference that names nothing has no rows, and is no error."""
+    payload = _run("info", f"mid:{HELLO}", "--also=mid:<nobody@example.test>", "--also=1")
+    assert [item["reference"] for item in payload["references"]] == [f"mid:{HELLO}", "mid:<nobody@example.test>", "1"]
+    assert [[row["id"] for row in item["rows"]] for item in payload["references"]] == [[1, COPY_ROW, IMITATION_ROW], [], [1]]
+
+
 def test_info_all_on_a_row_number_lists_that_row(mail_env):
     payload = _run("info", "1", "--all")
     assert payload["matches"] == 1

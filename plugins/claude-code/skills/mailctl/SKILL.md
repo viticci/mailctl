@@ -223,7 +223,8 @@ the nth row is the nth id. `id` is the row that was changed. A row's `changed`
 is `true` (Mail accepted the change), `false` (nothing changed), or `null`
 (Mail was asked and MailCTL cannot tell). `verified` is Mail's answer when
 asked afterwards: `true`, `false` (look before repeating), or `null` (no check
-was possible). Top-level `changed` counts the `true` rows and `unknown` the
+was possible). A move is `true` only when Mail's index also has the message in
+the mailbox you asked for. Top-level `changed` counts the `true` rows and `unknown` the
 `null` rows; `changed: 0` does not mean nothing changed while `unknown` is
 above 0. A row that did not change has a `code`:
 
@@ -233,8 +234,10 @@ above 0. A row that did not change has a `code`:
   never reached the host. Safe to retry.
 - `outcome_unknown`: `changed` is `null`, and the message may have changed.
   `cause` says why: `mail_timeout` (Mail did not answer in time),
-  `mail_refused` (Mail answered with an error), or nothing when the whole
-  answer was lost. Read the message again before doing anything, and do not
+  `mail_refused` (Mail answered with an error), `not_in_destination` (a move
+  left Mail's index with the message in no mailbox: tell the person to choose
+  Mailbox > Rebuild on its old mailbox), or nothing when the whole answer was
+  lost. Read the message again before doing anything, and do not
   retry blindly.
 - Any other code: see Errors below.
 

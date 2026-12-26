@@ -46,6 +46,7 @@ while it runs, and a bad write costs a full rebuild of the index.
 from __future__ import annotations
 
 import argparse
+import time
 import unicodedata
 from collections import Counter
 from typing import Any
@@ -299,6 +300,7 @@ def _resolve(token: str, accounts: dict[str, dict[str, Any]]) -> dict[str, Any]:
         "mailAccountId": account.get("id"),
         "accountNameUnique": account.get("nameIsUnique", False),
         "specialMailboxes": account.get("specialMailboxes") or {},
+        "exchange": _on_exchange(mailbox),
         "gmailLabelStores": bool(account.get("gmailLabelStores")),
         "mailboxes": hints,
         "superhumanLabels": sorted({_mailbox_path(row) for row in labels if _is_superhuman(_mailbox_path(row))}),
@@ -391,6 +393,45 @@ def check_expectations(resolved: list[dict[str, Any]], expectations: list[dict[s
             fix="Read the message again, then repeat the command with the row it is now.",
             details={"results": rows},
         )
+
+
+def _index_paths(account_id: str) -> tuple[list[list[str]], bool]:
+    """The mailboxes the Envelope Index has for one account, as folded path parts.
+
+    The second value says whether it is an Exchange account, whose mailbox
+    URLs start with `ews:`.
+    """
+    from .broker import run_hosted
+
+    payload = run_hosted(["mailboxes"])
+    rows = payload.get("mailboxes") if isinstance(payload, dict) else None
+    mine = [
+        row for row in rows or []
+        if isinstance(row, dict) and str(row.get("account") or "").casefold() == str(account_id).casefold()
+    ]
+    return [_parts(_mailbox_path(row)) for row in mine], any(_on_exchange(row) for row in mine)
+
+
+def _on_exchange(mailbox: dict[str, Any]) -> bool:
+    return str(mailbox.get("url") or "").casefold().startswith("ews:")
+
+
+def _is_the_mailbox(asked: list[str], path: list[str]) -> bool:
+    """Whether the index's mailbox `path` is the one a change `asked` for.
+
+    Mail's scripting can name a nested mailbox by its last part alone, so
+    `2026` answers for `Receipts/2026`. A local-only one never is (`_local_only`).
+    """
+    return _host_could_pick(asked, path) and not _local_only(asked, path)
+
+
+def _local_only(asked: list[str], path: list[str]) -> bool:
+    """Whether `path` is what Mail made of a request for the nested mailbox `asked`.
+
+    Asked by a script for `Parent/Child` on an Exchange account, Mail made
+    `Parent/Parent/Child`, on this Mac only (issue #4).
+    """
+    return len(asked) > 1 and path == asked[:1] + asked
 
 
 def event_target(record: dict[str, Any]) -> dict[str, Any]:
@@ -504,6 +545,7 @@ def _build_targets(verb: str, args: argparse.Namespace) -> tuple[list[dict[str, 
     expectations = parse_expectations(verb, getattr(args, "expect", None), len(args.ids))
 
     accounts = _accounts_by_id()
+    exchange_paths: dict[str, list[list[str]]] = {}
     wanted = getattr(args, "account", None)
     named = _accounts_named(wanted, accounts) if wanted else []
     if wanted and not named:
@@ -582,6 +624,18 @@ def _build_targets(verb: str, args: argparse.Namespace) -> tuple[list[dict[str, 
                     f"{record['messageId']} goes to {label} ({destination}). Mail can erase it there "
                     "for good; move it back to keep it."
                 )
+            if record["exchange"]:
+                key = str(record["accountId"]).casefold()
+                if key not in exchange_paths:
+                    exchange_paths[key] = _index_paths(key)[0]
+                asked, paths = _parts(destination), exchange_paths[key]
+                if any(_local_only(asked, path) for path in paths) and not any(_is_the_mailbox(asked, path) for path in paths):
+                    raise WriteError(
+                        f"{destination} is on this Mac only: the Exchange server does not have it, and mail moved there "
+                        "drops out of Mail. Nothing was moved.",
+                        code="mailbox_not_found",
+                        fix="Make the mailbox in Outlook, or in Mail's own sidebar, and let Mail sync. Then move the messages.",
+                    )
             target["destination"] = destination
             record["destination"] = destination
         if record["superhumanLabels"]:
@@ -720,7 +774,8 @@ def _merge(resolved: list[dict[str, Any]], results: list[Any]) -> list[dict[str,
                 "changed": outcome["changed"],
                 # A moved message gets a new row in the Envelope Index, so the
                 # id the caller typed no longer names it. `verified` is Apple
-                # Mail's own answer, not a second look at the index.
+                # Mail's own answer; for a move, `_confirm_arrival` then holds
+                # it to the index.
                 "verified": None if unknown else (row or {}).get("verified"),
                 "leftMailbox": (row or {}).get("leftMailbox"),
                 "code": outcome["code"],
@@ -729,6 +784,97 @@ def _merge(resolved: list[dict[str, Any]], results: list[Any]) -> list[dict[str,
             }
         )
     return merged
+
+
+# How long to wait, in all about three seconds, for the index to show a moved
+# message. It has always had the new row before Mail answers (macOS 26.5.2, IMAP
+# and iCloud), so a move that worked waits for nothing.
+_INDEX_WAITS = (0.2, 0.4, 0.8, 1.6)
+
+NOT_IN_DESTINATION = "not_in_destination"
+
+
+def _filed(records: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Every row the index has for each record's Message-ID that is not deleted."""
+    from .broker import run_hosted
+
+    wanted = list(dict.fromkeys(record["messageId"] for record in records))
+    found: dict[str, list[dict[str, Any]]] = {}
+    for start in range(0, len(wanted), 50):  # The host takes 128 arguments at most.
+        batch = wanted[start:start + 50]
+        # The first is asked twice: `--also` is what makes the answer a list.
+        payload = run_hosted(["info", f"mid:{batch[0]}", *(f"--also=mid:{header}" for header in batch)], timeout=20)
+        answers = payload.get("references") if isinstance(payload, dict) else None
+        if not isinstance(answers, list) or len(answers) != len(batch) + 1:
+            raise WriteError("MailCTL Capability Host did not say where the messages are.", code="protocol_mismatch")
+        for header, answer in zip(batch, answers[1:]):
+            found[header] = [row for row in answer["rows"] if not row["deleted"]]
+    return found
+
+
+def _place(row: dict[str, Any]) -> tuple[Any, Any]:
+    return row["id"], (row["mailbox"] or {}).get("id")
+
+
+def _confirm_arrival(
+    resolved: list[dict[str, Any]], merged: list[dict[str, Any]], before: dict[str, list[dict[str, Any]]]
+) -> None:
+    """Hold each moved message to the index: is it in the mailbox it was moved to?
+
+    Mail says a move worked when the message has left its old mailbox. On an
+    Exchange account that was true of messages that never arrived anywhere
+    (issue #4). So a row stays `verified` only when the index has a row for the
+    message in the destination that was not there before. If the message is in
+    no mailbox at all, nobody can say what became of it: the row is unknown.
+    """
+    from .broker import HostedBrokerError
+
+    pending = [(record, row) for record, row in zip(resolved, merged) if row["changed"] is True]
+    now: dict[str, list[dict[str, Any]]] | None = {}
+    for wait in (0, *_INDEX_WAITS):
+        if not pending:
+            return
+        time.sleep(wait)
+        try:
+            now = _filed([record for record, _row in pending])
+        except (HostedBrokerError, WriteError):
+            now = None
+            continue
+        pending = [(record, row) for record, row in pending if not _arrived(record, row, before, now)]
+    for record, row in pending:
+        asked = clean(str(row["destination"]))
+        if now is None:
+            row.update(verified=False, message=(
+                f"Mail made the move, and MailCTL could not read Mail's index to see whether the message is in {asked}. "
+                "Look there before moving it again."
+            ))
+            continue
+        rows = now[record["messageId"]]
+        if rows:
+            places = ", ".join(dict.fromkeys(clean(_mailbox_path(each["mailbox"] or {})) for each in rows))
+            row.update(verified=False, message=(
+                f"Mail accepted the move, and its index shows no new copy of the message in {asked}. It has it in {places}. "
+                "Mail may still be working on it. Look again before repeating the move."
+            ))
+            continue
+        row.update(changed=None, verified=None, code=OUTCOME_UNKNOWN, cause=NOT_IN_DESTINATION, message=(
+            f"The message left {clean(str(row['leftMailbox'] or row['foundIn'] or 'its mailbox'))}, and Mail's index does not have it in "
+            f"{asked} or anywhere else. It may still be in its old mailbox on the server. Do not repeat the move. "
+            "If it does not show up in a few minutes, select its old mailbox in Mail and choose Mailbox > Rebuild."
+        ))
+
+
+def _arrived(
+    record: dict[str, Any], row: dict[str, Any], before: dict[str, list[dict[str, Any]]], now: dict[str, list[dict[str, Any]]]
+) -> bool:
+    earlier = {_place(each) for each in before.get(record["messageId"], [])}
+    asked = _parts(str(row["destination"]))
+    return any(
+        _place(each) not in earlier
+        and str((each["mailbox"] or {}).get("account")).casefold() == str(record["accountId"]).casefold()
+        and _is_the_mailbox(asked, _parts(_mailbox_path(each["mailbox"] or {})))
+        for each in now[record["messageId"]]
+    )
 
 
 def _tally(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -961,11 +1107,52 @@ def _rule_request(verb: str, args: argparse.Namespace) -> dict[str, Any]:
     return {"verb": verb, "rule": {"name": name}}
 
 
+def _made_where(request: dict[str, Any], before: list[list[str]], exchange: bool) -> str | None:
+    """Why a mailbox Mail says it made is not confirmed, or None.
+
+    Mail's word is not enough on an Exchange account: Mail listed a mailbox
+    the server never got, at another path than the one asked for (issue #4).
+    There the index must have the path. On other accounts Mail puts a new
+    mailbox in its index only once a message is filed in it, so its absence
+    says nothing, and only a mailbox the index shows somewhere else counts.
+    """
+    from .broker import HostedBrokerError
+
+    name, account = request["mailbox"]["name"], request["mailbox"]["accountId"]
+    asked = _parts(name)
+    for wait in (0, *_INDEX_WAITS):
+        time.sleep(wait)
+        try:
+            paths = _index_paths(account)[0]
+        except HostedBrokerError:
+            return "MailCTL could not read Mail's index to check it." if exchange else None
+        if asked in paths:
+            return None
+        elsewhere = next((path for path in paths if path not in before and _local_only(asked, path)), None)
+        if elsewhere:
+            return f"Mail made it at {'/'.join(elsewhere)} instead, on this Mac only."
+        if not exchange:
+            return None
+    return "Mail's index does not have it yet, so MailCTL cannot tell whether the Exchange server does."
+
+
 def _run_organize(verb: str, args: argparse.Namespace, *, json_mode: bool) -> int:
     from .broker import HostedBrokerError, mail_event
 
+    before: list[list[str]] = []
+    exchange = False
     try:
         request = _mailbox_request(args) if verb == "mailbox-create" else _rule_request(verb, args)
+        if verb == "mailbox-create":
+            before, exchange = _index_paths(request["mailbox"]["accountId"])
+            name = request["mailbox"]["name"]
+            if exchange and "/" in name and _parts(name) not in before:
+                raise WriteError(
+                    f"MailCTL does not make a mailbox inside another one on an Exchange account ({name}). Apple Mail makes "
+                    "such a mailbox on this Mac only, and mail moved there drops out of Mail. Nothing was made.",
+                    code="exchange_nested_mailbox",
+                    fix="Make it in Outlook, or in Mail's own sidebar, and let Mail sync. MailCTL can then move mail there.",
+                )
     except WriteError as exc:
         emit_error(code=exc.code, message=str(exc), fix=exc.fix)
         return exc.exit_code
@@ -980,6 +1167,10 @@ def _run_organize(verb: str, args: argparse.Namespace, *, json_mode: bool) -> in
         emit_error(**event_error(exc, look=f"Look at {what} before trying again."))
         return 1
     payload = {key: value for key, value in dict(response).items() if key != "protocolVersion"}
+    if verb == "mailbox-create" and payload.get("verified") is True:
+        doubt = _made_where(request, before, exchange)
+        if doubt:
+            payload.update(status="partial", verified=False, note=f"{doubt} Look in Mail and on the server before moving mail there.")
     if json_mode:
         emit_json(payload)
     else:
@@ -1017,7 +1208,7 @@ def _print_human(verb: str, payload: dict[str, Any]) -> None:
         subject = clean((row.get("subject") or "").strip())
         line = f"{mark}{_PAST.get(verb, verb)}  #{row.get('id')}  {clean(where)}  {subject}"
         print(line.rstrip())
-        if note and not row.get("changed"):
+        if note:
             print(f"      {note}")
     for warning in payload.get("warnings", []):
         print(f"note: {warning}")
@@ -1042,6 +1233,13 @@ def run_write(verb: str, args: argparse.Namespace, *, json_mode: bool) -> int:
         # A read failed before Mail was asked anything.
         emit_error(code=exc.code, message=str(exc), fix=exc.extra.get("fix"))
         return 1
+    moves = verb in {"archive", "move"}
+    try:
+        before = _filed(resolved) if moves else {}
+    except (HostedBrokerError, WriteError) as exc:
+        # Still before Mail was asked anything.
+        emit_error(code=exc.code, message=str(exc), fix=exc.fix if isinstance(exc, WriteError) else exc.extra.get("fix"))
+        return 1
     try:
         response = mail_event({"verb": verb, "targets": targets})
     except HostedBrokerError as exc:
@@ -1049,6 +1247,8 @@ def run_write(verb: str, args: argparse.Namespace, *, json_mode: bool) -> int:
 
     results = response.get("results")
     merged = _merge(resolved, results if isinstance(results, list) else [])
+    if moves:
+        _confirm_arrival(resolved, merged, before)
     tally = _tally(merged)
     payload = {
         "status": tally["status"],

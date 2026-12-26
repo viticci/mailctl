@@ -959,9 +959,22 @@ def cmd_info(argv: list[str]) -> dict[str, Any]:
     parser = message_parser("info")
     parser.add_argument("--all", action="store_true",
                         help="List every row the id names, in every mailbox, instead of describing one")
+    # For MailCTL's own check after a move (mailctl/writes.py): several
+    # references in one read. One that names nothing has no rows, not an error.
+    parser.add_argument("--also", action="append", metavar="ID", help=argparse.SUPPRESS)
     args = _parse(parser, argv)
     ctx = _open_context()
     try:
+        if args.also:
+            references = [args.id, *args.also]
+            return {
+                "status": "ok",
+                "references": [
+                    {"reference": raw, "rows": _match_rows(ctx, _lookup_rows(ctx, *_parse_ref(raw)))}
+                    for raw in references
+                ],
+                "meta": ctx.meta(),
+            }
         found, counted = _require_rows(ctx, args.id)
         if args.all:
             return {

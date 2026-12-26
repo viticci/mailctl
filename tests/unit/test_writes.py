@@ -18,6 +18,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import pytest
 
 from mailctl import broker, writes
+from tests.unit.move_index import MoveIndex, row
 
 ICLOUD = "FFFFFFFF-FFFF-4FFF-8FFF-FFFFFFFFFFFF"
 GOOGLE = "88888888-8888-4888-8888-888888888888"
@@ -78,11 +79,13 @@ def _info(
 def fake_host(monkeypatch):
     """Stand in for the Capability Host on both halves of a write."""
 
-    state: dict = {"info": {}, "errors": {}, "events": [], "reply": None}
+    state: dict = {"info": {}, "errors": {}, "events": [], "reply": None, "index": MoveIndex()}
 
     def run_hosted(argv, **_kwargs):
         if argv[0] == "accounts":
             return ACCOUNTS
+        if state["index"].is_mine(argv):
+            return state["index"].answer(argv)
         if argv[0] == "info":
             if str(argv[1]) in state["errors"]:
                 raise broker.HostedBrokerError(*state["errors"][str(argv[1])])
@@ -96,6 +99,7 @@ def fake_host(monkeypatch):
 
     def mail_event(request, **_kwargs):
         state["events"].append(request)
+        state["index"].event(request)
         if state["reply"] is not None:
             return state["reply"]
         targets = request.get("targets") or []

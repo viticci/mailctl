@@ -657,7 +657,11 @@ nothing changed while `unknown` is above 0.
 
 `verified` is Mail's own answer when asked afterwards: `true`, `false`
 (Mail took the change, and the check disagreed or went unanswered, so
-look before repeating it), or `null` (no check was possible).
+look before repeating it), or `null` (no check was possible). A move is
+held to more than Mail's word: it is `verified: true` only when the index
+MailCTL reads also has the message in the mailbox you asked for. When it
+has it somewhere else, or still in the old mailbox, the row is
+`verified: false` and its `message` says where.
 
 A row that did not change has a `code` and a `message`:
 
@@ -678,6 +682,11 @@ A row that did not change has a `code` and a `message`:
   - `mail_refused`: Mail answered the change with an error. Its
     scripting does not say how far it got first; a move can copy a
     message and then fail to remove the original.
+  - `not_in_destination`: Mail said a move worked, the message left its
+    mailbox, and three seconds later Mail's index has it nowhere. This was
+    seen on Exchange accounts. Do not repeat the move. If the message does
+    not show up in a few minutes, select its old mailbox in Mail and choose
+    **Mailbox > Rebuild**: it is usually still there on the server.
   - no `cause` on the row: the whole answer was lost, or it had no row
     for this message. See
     [When the answer is lost](#when-the-answer-is-lost).
@@ -945,6 +954,14 @@ The result has `account`, `mailbox`, `changed`, `verified` and
 a `note` means Mail accepted the mailbox and does not list it yet, or
 the request ran out of time before MailCTL could see it listed. Look
 in Mail before trying again.
+
+On an Exchange account, `verified: true` also needs the mailbox in Mail's
+index at the path you asked for. A mailbox inside another one
+(`Projects/2026`) is refused there with `exchange_nested_mailbox` before
+anything is made: Mail makes it on your Mac only, and mail moved into it
+drops out of Mail. Make it in Outlook or in Mail's own sidebar, and MailCTL
+can use it after Mail syncs.
+
 Refused: a path inside Gmail's `[Gmail]` folder
 (`gmail_system_mailbox`) or one of Superhuman's labels
 (`superhuman_mailbox`).

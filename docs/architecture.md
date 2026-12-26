@@ -305,6 +305,10 @@ A change takes two steps, with a different permission behind each.
    and checks that the Message-ID matches. A second Apple Event then makes the
    change. This step needs Automation and Mail open. Mail makes the change and
    syncs it, then the host reads the result back and reports `verified`.
+3. **Check a move.** After `archive` or `move`, the client reads the index
+   once more. The move stays `verified` only when the index has a new row for
+   the message in the destination. It looks again for up to three seconds
+   before it says otherwise.
 
 The client never sends an Apple Event itself, and the host never writes Mail's
 files. A moved message gets a new id, so list again before you use it.
