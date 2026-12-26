@@ -1,7 +1,7 @@
 {
   "name": "mailctl",
   "displayName": "MailCTL",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Read, search, and organize Apple Mail. Save drafts for review; never send mail.",
   "author": { "name": "Federico Viticci", "url": "https://macstories.net" },
   "homepage": "https://github.com/viticci/mailctl#use-it-in-claude-code",

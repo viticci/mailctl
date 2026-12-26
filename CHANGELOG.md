@@ -2,6 +2,13 @@
 
 All notable changes to MailCTL are recorded here. MailCTL uses semantic versioning.
 
+## 1.1.1 – 2026-12-26
+
+- **Searching by size is exact.** A size with a decimal, such as `larger:1.001k`, could be read as one byte less, so it could find different messages from `larger:1001`. Both now find the same ones.
+- **A body search shows the text it found.** After many letters like the Turkish İ, the excerpt next to a result could miss the words you searched for. The right messages were always found.
+- **`mailctl mcp config --format toml` works from any folder.** If the folder MailCTL runs from had a quote or a backslash in its name, the settings it printed didn't work in Codex. Connecting Codex with `mailctl mcp install` was not affected.
+- Duplicate and unused code is gone. Commands and AI tools are the same.
+
 ## 1.1.0 – 2026-12-25
 
 - **Antigravity is one of the apps MailCTL connects.** Guided setup and `mailctl mcp install` find it, and one entry covers both the Antigravity app and its `agy` command. Installing again keeps what you set for MailCTL in Antigravity, such as tools you turned off. If you turned MailCTL off there, setup and `mailctl mcp status` say so.
