@@ -33,8 +33,11 @@ def mac(monkeypatch):
         for name in ("PREFIX", "BIN_DIR", "APP_DIR", "SUPPORT_DIR", "LAUNCH_AGENT_DIR"):
             monkeypatch.delenv(f"MAILCTL_{name}", raising=False)
         monkeypatch.setenv("HOME", str(home))
-        fake = fake_mac(monkeypatch, home, REAL_PATHS())
+        locations = REAL_PATHS()
+        assert all(path.is_relative_to(home) for path in locations.values() if isinstance(path, Path)), locations
+        fake = fake_mac(monkeypatch, home, locations)
         fake.new, fake.bin = home / ".local/bin", home / "bin"
+        monkeypatch.setenv("PATH", f"/usr/bin:/bin:{fake.new}")
         fake.uninstall = lambda **options: installer.uninstall(SimpleNamespace(**{"dry_run": False, **options}))
         fake.old = lambda *args, **options: lay_down_old(fake, *args, **options)
         yield fake
@@ -261,6 +264,7 @@ def test_a_short_name_of_another_tool_stays_and_the_upgrade_goes_on(mac, capsys)
     ("{new}:/usr/bin", False),       # macOS's mail runs today, and would not any more.
     ("/usr/bin:{new}", True),
     ("{new}:{bin}:/usr/bin", True),  # MailCTL's mail runs today.
+    ("/usr/bin", False),             # The installer's PATH need not be Terminal's.
 ])
 def test_mail_never_takes_the_place_of_the_systems_where_it_did_not_before(mac, monkeypatch, path, added):
     mac.old()
@@ -332,6 +336,18 @@ def test_a_new_install_that_cannot_write_the_folder_changes_nothing(mac):
     with pytest.raises(ValueError, match="can't write to"):
         mac.install("1.2.0")
     assert tree(mac.home) == before and not mac.locations["app"].exists()
+
+
+def test_an_adopted_install_keeps_its_folder_until_the_new_one_can_be_written(mac):
+    mac.old()
+    (mac.bin / installer.OLD_RECORD).unlink()
+    mac.new.mkdir(parents=True)
+    mac.new.chmod(0o555)
+    assert mac.install("1.2.0", adopt_existing_install=True) == 0
+    assert record(mac)["bin"] == str(mac.bin) and names(mac.new) == []
+    mac.new.chmod(0o755)
+    assert mac.install("1.2.1") == 0
+    assert record(mac)["bin"] == str(mac.new) and os.readlink(mac.bin / "mailctl") == str(mac.new / "mailctl")
 
 
 def test_an_old_folder_that_cannot_be_written_keeps_a_command_that_still_works(mac, capsys):

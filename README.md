@@ -69,7 +69,7 @@ mailctl thread 184312                    # the whole conversation
 mailctl attachments 184312 --save ~/Downloads
 ```
 
-Every message has a numeric id, which is the first column of every list. Use the ids from your latest list, because moving a message gives it a new one. Add `--json` to any command for scripts and agents, and run `mailctl --help` to see every command, grouped by task. `mctl` and `mail` work as aliases. MailCTL leaves out `mail` when it would take the place of the system `mail` command, and leaves alone a name that another tool already uses.
+Every message has a numeric id, which is the first column of every list. Use the ids from your latest list, because moving a message gives it a new one. Add `--json` to any command for scripts and agents, and run `mailctl --help` to see every command, grouped by task. `mctl` and `mail` work as aliases. MailCTL leaves out `mail` when it could take the place of the system `mail` command, and leaves alone a name that another tool already uses.
 
 ![Searching for recent attachments, then reading one message](https://cdn.macstories.net/images/uploads/2026/11/10/mailctl-terminal-search-1794309054365-3b1c55b1cc.png)
 

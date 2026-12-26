@@ -246,10 +246,12 @@ class Installed:
         if current and current.get("bin"):
             self.bin, self.chosen = Path(current["bin"]), bool(current.get("chosen"))
         elif self.old_folders:
-            self.bin = self.old_folders[0]
-            # Nothing said then whether somebody chose the folder. ~/bin was the default.
-            defaults = [(Path.home() / name).resolve() for name in ("bin", ".local/bin")]
-            self.chosen = self.bin.resolve() not in defaults
+            self._found_in(self.old_folders[0])
+
+    def _found_in(self, folder):
+        """No record says whether somebody chose this folder. ~/bin was the default."""
+        self.bin = folder
+        self.chosen = folder.resolve() not in [(Path.home() / name).resolve() for name in ("bin", ".local/bin")]
 
     def _read(self, manifest, app):
         if manifest.is_symlink():
@@ -272,6 +274,8 @@ class Installed:
                 continue
             if f"export MAILCTL_CAPABILITY_HOST_APP={shlex.quote(str(app))}\n" not in main.read_text(errors="replace"):
                 continue
+            if self.bin is None:
+                self._found_in(folder)
             for path in (folder / name for name in COMMANDS):
                 if path == main or (path.is_symlink() and path.exists() and path.samefile(main)):
                     self.files.setdefault(spot(path), []).append(fingerprint(path))
@@ -543,13 +547,16 @@ def choose_commands_folder(locations, installed):
 
 
 def hides_system_mail(bindir, installed):
-    """Whether a `mail` in `bindir` would take the place of macOS's own command in a Terminal
-    where it does not today. ~/bin goes last on PATH. ~/.local/bin is often first, for other tools."""
+    """Whether a `mail` in `bindir` could take the place of macOS's own command in a Terminal
+    where it does not today. ~/bin goes last on PATH. ~/.local/bin is often first, for other tools,
+    so it counts as first when this PATH does not have it: Terminal's may."""
     now = shutil.which("mail")
-    if not now or installed.owns_command(Path(now)):
+    if now and installed.owns_command(Path(now)):
         return False
     folders = [Path(entry).resolve() for entry in os.environ.get("PATH", "").split(os.pathsep) if entry]
-    return bindir.resolve() in folders[:folders.index(Path(now).parent.resolve())]
+    if bindir.resolve() not in folders:
+        return bindir.resolve() == (Path.home() / ".local/bin").resolve()
+    return bool(now) and folders.index(bindir.resolve()) < folders.index(Path(now).parent.resolve())
 
 
 def launcher_text(app, python, socket, support, bindir, agents):
@@ -649,8 +656,8 @@ def install(args):
         if there(path) and not ours:
             notes.append(f"{path} belongs to something else, so MailCTL left it alone. Use mailctl.")
         elif name == "mail" and not ours and hides_system_mail(bindir, installed):
-            notes.append(f"{bindir} comes before macOS's own folders on your PATH, so MailCTL added no `mail` there: "
-                         "it would take the place of macOS's mail command. Use mailctl or mctl.")
+            notes.append(f"MailCTL added no `mail` to {bindir}, because it could take the place of macOS's mail command. "
+                         "Use mailctl or mctl.")
         else:
             names.append(name)
     links, stuck = [], []

@@ -29,10 +29,12 @@ class Exchange(MoveIndex):
         self.new_path: str | None = None
         self.sent: list[dict] = []
         self.reads = 0
+        self.picked: str | None = None  # Where Mail put it, when that is not what was asked.
 
     def run_hosted(self, argv, **_kwargs):
         if argv[0] == "accounts":
-            return {"accounts": [{"id": EXCHANGE, "name": "Work", "addresses": [], "specialMailboxes": {"archive": "Archive"}}]}
+            return {"accounts": [{"id": EXCHANGE, "name": "Work", "addresses": [], "specialMailboxes": {"archive": "Archive"},
+                                  "type": "com.apple.account.Exchange"}]}
         if argv[0] == "mailboxes":
             return {"mailboxes": [{"account": EXCHANGE, "name": path, "url": f"ews://{EXCHANGE}/{path}"} for path in self.paths]}
         if self.is_mine(argv):
@@ -54,7 +56,7 @@ class Exchange(MoveIndex):
             return {"status": "ok", "verb": "mailbox-create", "name": request["mailbox"]["name"], "changed": True, "verified": True}
         return {"status": "ok", "results": [
             {"messageId": target["messageId"], "account": "Work", "foundIn": "Inbox", "leftMailbox": "Inbox",
-             "destination": target["destination"], "changed": True, "verified": True}
+             "destination": self.picked or target["destination"], "changed": True, "verified": True}
             for target in request["targets"]
         ]}
 
@@ -96,6 +98,13 @@ def test_a_message_the_index_has_elsewhere_is_not_verified(exchange, after):
     assert "no new copy" in payload["results"][0]["message"]
 
 
+def test_the_mailbox_mail_picked_is_not_taken_for_the_one_asked_for(exchange):
+    exchange.after = [row(12, EXCHANGE, "Projects/Projects/2026", "ews")]
+    exchange.picked = "Projects/Projects/2026"
+    _code, payload = run("move", None, ids=["11"], mailbox="Projects/2026")
+    assert (payload["status"], payload["results"][0]["verified"]) == ("partial", False)
+
+
 def test_an_older_copy_in_the_destination_does_not_prove_the_move(exchange, monkeypatch):
     exchange.after = [row(5, EXCHANGE, "Projects", "ews")]
     monkeypatch.setattr(MoveIndex, "_rows", lambda *_: [row(5, EXCHANGE, "Projects", "ews"), row(11, EXCHANGE, "Inbox", "ews")])
@@ -112,7 +121,9 @@ def test_a_move_into_a_mailbox_only_this_mac_has_is_refused_before_mail_is_asked
     assert run("move", None, ids=["11"], mailbox="Projects/2026")[1].get("code") is None and exchange.sent
 
 
-def test_a_nested_mailbox_on_exchange_is_refused_before_mail_is_asked(exchange):
+@pytest.mark.parametrize("listed", [["Inbox", "Projects"], []])  # A new account has none in the index.
+def test_a_nested_mailbox_on_exchange_is_refused_before_mail_is_asked(exchange, listed):
+    exchange.paths = listed
     code, payload = organize("mailbox-create", name="Projects/2026", account="Work")
     assert (code, payload["code"], exchange.sent) == (2, "exchange_nested_mailbox", [])
     assert "Outlook" in payload["fix"]

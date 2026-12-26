@@ -875,6 +875,8 @@ def _arrived(
         _place(each) not in earlier
         and str((each["mailbox"] or {}).get("account")).casefold() == str(record["accountId"]).casefold()
         and _is_the_mailbox(asked, _parts(_mailbox_path(each["mailbox"] or {})))
+        # The host names the mailbox Mail picked, which can be the local-only one itself.
+        and not _local_only(_parts(str(record["destination"])), _parts(_mailbox_path(each["mailbox"] or {})))
         for each in now[record["messageId"]]
     )
 
@@ -1146,7 +1148,11 @@ def _run_organize(verb: str, args: argparse.Namespace, *, json_mode: bool) -> in
     try:
         request = _mailbox_request(args) if verb == "mailbox-create" else _rule_request(verb, args)
         if verb == "mailbox-create":
-            before, exchange = _index_paths(request["mailbox"]["accountId"])
+            account = request["mailbox"]["accountId"]
+            before, exchange = _index_paths(account)
+            # A new account has no mailbox in the index yet to tell by.
+            kind = _accounts_by_id().get(str(account).casefold(), {}).get("type")
+            exchange = exchange or kind == "com.apple.account.Exchange"
             name = request["mailbox"]["name"]
             if exchange and "/" in name and _parts(name) not in before:
                 raise WriteError(

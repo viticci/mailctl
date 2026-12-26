@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import datetime, timezone
 from email.message import EmailMessage
@@ -820,6 +821,9 @@ def _isolate_mail_env(monkeypatch, tmp_path_factory):
     """No test may read this Mac's mail, settings, AI app configs, or installed host."""
     isolated = tmp_path_factory.mktemp("isolated-mail")
     monkeypatch.setenv("HOME", str(isolated / "home"))
+    # The installer follows a `mailctl` on PATH to the install it belongs to, and changes it.
+    monkeypatch.setenv("PATH", os.pathsep.join(
+        folder for folder in os.environ["PATH"].split(os.pathsep) if not os.path.lexists(os.path.join(folder, "mailctl"))))
     monkeypatch.setenv("MAILCTL_MAIL_ROOT", str(isolated / "V10"))
     monkeypatch.setenv("MAILCTL_ACCOUNTS_DB", str(isolated / "Accounts4.sqlite"))
     monkeypatch.setenv("MAILCTL_SUPPORT_DIR", str(isolated / "support"))

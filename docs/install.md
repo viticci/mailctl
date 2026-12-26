@@ -100,7 +100,7 @@ The guided installer asks **Add mailctl to Terminal's PATH?** when your shell wo
 export PATH="$PATH:$HOME/.local/bin"
 ```
 
-The folder goes last, so typing `mail` still runs the `mail` command that comes with macOS. If your `PATH` already has `~/.local/bin` in front of the system's folders, the installer leaves out MailCTL's `mail` and says so. The line goes in the file your login shell reads:
+The folder goes last, so typing `mail` still runs the `mail` command that comes with macOS. The installer adds MailCTL's `mail` to `~/.local/bin` only when it can see that it won't take the place of the one from macOS. When it leaves `mail` out, it says so; use `mailctl` or `mctl`. The line goes in the file your login shell reads:
 
 | Shell | File |
 | --- | --- |
@@ -275,7 +275,7 @@ If a MailCTL file is already in place and the installer has no record of install
 
 | Item | Default path |
 | --- | --- |
-| Commands | `~/.local/bin/mailctl`; `mctl` and `mail` beside it are links to it |
+| Commands | `~/.local/bin/mailctl`; `mctl`, and `mail` when it was added, are links to it beside it |
 | Host app | `~/Applications/MailCTL Capability Host.app` |
 | Background service | `~/Library/LaunchAgents/net.macstories.mailctl.capability-host.plist` |
 | Remote-access service (only if you set it up) | `~/Library/LaunchAgents/net.macstories.mailctl.mcp-http.plist` |
