@@ -844,7 +844,7 @@ def _confirm_arrival(
             continue
         pending = [(record, row) for record, row in pending if not _arrived(record, row, before, now)]
     for record, row in pending:
-        asked = clean(str(row["destination"]))
+        asked = clean(str(record["destination"]))  # The host names the one Mail picked.
         if now is None:
             row.update(verified=False, message=(
                 f"Mail made the move, and MailCTL could not read Mail's index to see whether the message is in {asked}. "

@@ -103,6 +103,7 @@ def test_the_mailbox_mail_picked_is_not_taken_for_the_one_asked_for(exchange):
     exchange.picked = "Projects/Projects/2026"
     _code, payload = run("move", None, ids=["11"], mailbox="Projects/2026")
     assert (payload["status"], payload["results"][0]["verified"]) == ("partial", False)
+    assert "no new copy of the message in Projects/2026. It has it in Projects/Projects/2026." in payload["results"][0]["message"]
 
 
 def test_an_older_copy_in_the_destination_does_not_prove_the_move(exchange, monkeypatch):
