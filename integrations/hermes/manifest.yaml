@@ -6,8 +6,9 @@
 #
 # Unlike the npm-based entries, MailCTL is not fetched at install time. It
 # must already be installed (https://github.com/viticci/mailctl#install).
-# The command below starts the installed CLI; MAILCTL_BIN overrides its
-# default location (~/bin/mailctl).
+# The command below starts the installed CLI: ~/.local/bin/mailctl, or
+# ~/bin/mailctl before MailCTL 1.2.0, or the one on PATH. MAILCTL_BIN names
+# another one.
 #
 # Validate before submitting (tests/unit/test_hermes_manifest.py checks the
 # last one against the catalog in this checkout):
@@ -26,7 +27,7 @@ transport:
   command: "/bin/sh"
   args:
     - "-c"
-    - 'exec "${MAILCTL_BIN:-$HOME/bin/mailctl}" mcp serve'
+    - 'for cli in "$MAILCTL_BIN" "$HOME/.local/bin/mailctl" "$HOME/bin/mailctl"; do [ -f "$cli" ] && [ -x "$cli" ] && exec "$cli" mcp serve; done; cli="$(command -v mailctl)" && exec "$cli" mcp serve; echo "MailCTL is not installed in ~/.local/bin or ~/bin, and mailctl is not on PATH: https://github.com/viticci/mailctl#install" >&2; exit 127'
 
 # The signed Capability Host holds the only privacy grants. No credentials.
 auth:

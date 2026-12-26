@@ -48,18 +48,19 @@ def test_empty_path_variables_count_as_unset(monkeypatch, tmp_path):
     for name in ("MAILCTL_PREFIX", "MAILCTL_BIN_DIR", "MAILCTL_APP_DIR", "MAILCTL_SUPPORT_DIR", "MAILCTL_LAUNCH_AGENT_DIR"):
         monkeypatch.setenv(name, "")
     locations = installer.paths()
-    assert locations["bin"] == tmp_path / "bin"
+    assert locations["bin"] == tmp_path / ".local/bin"
     assert locations["app"] == tmp_path / "Applications" / installer.APP_NAME
     assert locations["agents"] == tmp_path / "Library/LaunchAgents"
 
 
 def test_an_uninstall_dry_run_refuses_while_remote_access_is_set_up(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
     locations = {"bin": tmp_path / "bin", "app": tmp_path / installer.APP_NAME,
                  "support": tmp_path / "support", "agents": tmp_path / "agents"}
-    locations["manifest"] = locations["bin"] / ".mailctl-install-manifest.json"
-    for folder in ("bin", "agents"):
+    locations["manifest"] = locations["support"] / installer.RECORD
+    for folder in ("support", "agents"):
         locations[folder].mkdir()
-    locations["manifest"].write_text(json.dumps({"files": {}}))
+    locations["manifest"].write_text(json.dumps({"files": {str(locations["app"]): {}}}))
     (locations["agents"] / f"{installer.HTTP_LABEL}.plist").write_text("")
     monkeypatch.setattr(installer, "paths", lambda: locations)
     with pytest.raises(ValueError, match="Disconnect remote access first"):
@@ -193,10 +194,11 @@ def test_upgrade_preserves_user_data_and_rolls_back_failed_start(monkeypatch, st
     # Exercise the complete install transaction with fake signing and launchd;
     # real files and ownership records are staged, replaced, and restored.
     with tempfile.TemporaryDirectory(prefix="mc-up-") as directory:
-        root = Path(directory)
-        locations = {"bin": root / "bin", "app": root / "apps" / installer.APP_NAME,
+        root = Path(directory).resolve()
+        monkeypatch.setenv("HOME", str(root))
+        locations = {"bin": root / "bin", "chosen": True, "app": root / "apps" / installer.APP_NAME,
                      "support": root / "support", "agents": root / "agents"}
-        locations["manifest"] = locations["bin"] / ".mailctl-install-manifest.json"
+        locations["manifest"] = locations["support"] / installer.RECORD
         monkeypatch.setattr(installer, "paths", lambda: locations)
         monkeypatch.setattr(installer, "certificate", lambda app: "same-certificate")
         monkeypatch.setattr(installer.time, "sleep", lambda seconds: None)

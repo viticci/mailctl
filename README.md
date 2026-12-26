@@ -45,7 +45,7 @@ When it's done, check everything with:
 mailctl doctor
 ```
 
-If you quit setup early, pick it up again with `mailctl onboard`. If you change the host's access later, run `mailctl permissions restart-host`, because macOS only applies the change to a freshly started app. And if Terminal says `command not found: mailctl`, you probably said no when setup offered to add it to Terminal's `PATH`: type `~/bin/mailctl` instead, or [add it now](docs/install.md#if-terminal-cant-find-mailctl). [Permissions](docs/permissions.md) has the details.
+If you quit setup early, pick it up again with `mailctl onboard`. If you change the host's access later, run `mailctl permissions restart-host`, because macOS only applies the change to a freshly started app. And if Terminal says `command not found: mailctl`, you probably said no when setup offered to add it to Terminal's `PATH`: type `~/.local/bin/mailctl` instead, or [add it now](docs/install.md#if-terminal-cant-find-mailctl). [Permissions](docs/permissions.md) has the details.
 
 ### Access to Apple Mail's data
 
@@ -69,7 +69,7 @@ mailctl thread 184312                    # the whole conversation
 mailctl attachments 184312 --save ~/Downloads
 ```
 
-Every message has a numeric id, which is the first column of every list. Use the ids from your latest list, because moving a message gives it a new one. Add `--json` to any command for scripts and agents, and run `mailctl --help` to see every command, grouped by task. `mctl` and `mail` work as aliases (if `~/bin` comes first in your `PATH`, that `mail` takes the place of the system `mail` command).
+Every message has a numeric id, which is the first column of every list. Use the ids from your latest list, because moving a message gives it a new one. Add `--json` to any command for scripts and agents, and run `mailctl --help` to see every command, grouped by task. `mctl` and `mail` work as aliases. MailCTL leaves out `mail` when it would take the place of the system `mail` command, and leaves alone a name that another tool already uses.
 
 ![Searching for recent attachments, then reading one message](https://cdn.macstories.net/images/uploads/2026/11/10/mailctl-terminal-search-1794309054365-3b1c55b1cc.png)
 
@@ -121,7 +121,7 @@ mailctl mcp install claude-code
 
 The plugin includes all 40 tools and the MailCTL skill, and adds nothing else to Claude Code. The last command recognizes the plugin and removes the standalone connection an earlier setup may have added. If you had pointed Claude Code at a different `mailctl`, the command leaves that connection alone and tells you to review it. Start a new Claude Code session to load the plugin.
 
-The plugin runs `~/bin/mailctl`, so a new MailCTL version brings new tools the next time you start a Claude Code session. For changes to the plugin's own skill or metadata, run `claude plugin marketplace update mailctl`, then `claude plugin update mailctl@mailctl`, and start a new session. If you installed MailCTL somewhere other than `~/bin`, skip the plugin and use the standalone `mailctl mcp install claude-code` connection.
+The plugin runs the installed `mailctl`, so a new MailCTL version brings new tools the next time you start a Claude Code session. For changes to the plugin's own skill or metadata, run `claude plugin marketplace update mailctl`, then `claude plugin update mailctl@mailctl`, and start a new session. It finds `mailctl` in `~/.local/bin`, in `~/bin`, or on your `PATH`. If yours is somewhere else, skip the plugin and use the standalone `mailctl mcp install claude-code` connection.
 
 ## How it keeps your mail safe
 

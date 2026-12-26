@@ -18,7 +18,7 @@ Other devices on your Tailscale network (optional)
             -> mailctl mcp serve --http   127.0.0.1:7365, bearer token
 
 Terminal, scripts, agents
-  -> mailctl                       Python client (~/bin/mailctl)
+  -> mailctl                       Python client (~/.local/bin/mailctl)
        ├─ setup and help           answered by the client: splash, help,
        │                          version, doctor, capabilities, onboard,
        │                          permissions, mcp, completion, open, template

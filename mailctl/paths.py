@@ -67,12 +67,13 @@ def launch_agent_path() -> Path:
 
 
 def bin_dir() -> Path:
+    """Where the commands are. The installed `mailctl` sets MAILCTL_BIN_DIR, so the
+    default is for a checkout. Before 1.2.0 it was ~/bin."""
     override = os.environ.get("MAILCTL_BIN_DIR", "").strip()
     if override:
         return Path(override).expanduser()
     prefix = os.environ.get("MAILCTL_PREFIX", "").strip()
-    base = Path(prefix).expanduser() if prefix else home()
-    return base / "bin"
+    return Path(prefix).expanduser() / "bin" if prefix else home() / ".local" / "bin"
 
 
 def cli_path() -> Path:

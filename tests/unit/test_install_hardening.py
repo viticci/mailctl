@@ -7,6 +7,7 @@ scratch app with the root-only folder swapped for a scratch one.
 import json
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import signal
 import socket
@@ -31,15 +32,19 @@ def mac(monkeypatch):
     """A fake Mac: real files in a scratch folder, fake codesign, launchd, and host."""
     # pytest's tmp_path is too long for the host socket's 104-byte limit.
     with tempfile.TemporaryDirectory(prefix="mc-h-") as directory:
-        yield fake_mac(monkeypatch, Path(directory))
+        yield fake_mac(monkeypatch, Path(directory).resolve())
 
 
-def fake_mac(monkeypatch, tmp_path):
-    locations = {"bin": tmp_path / "bin", "app": tmp_path / "apps" / installer.APP_NAME,
-                 "support": tmp_path / "support", "agents": tmp_path / "agents"}
-    locations["manifest"] = locations["bin"] / ".mailctl-install-manifest.json"
+def fake_mac(monkeypatch, tmp_path, locations=None):
+    # The installer looks for earlier installs in the home folder and on PATH.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    if locations is None:
+        locations = {"bin": tmp_path / "bin", "app": tmp_path / "apps" / installer.APP_NAME, "chosen": True,
+                     "support": tmp_path / "support", "agents": tmp_path / "agents"}
+        locations["manifest"] = locations["support"] / installer.RECORD
+        monkeypatch.setattr(installer, "paths", lambda: locations)
     state = {"running": False, "codesign": [], "broken": set(), "on_ping": lambda: None}
-    monkeypatch.setattr(installer, "paths", lambda: locations)
     monkeypatch.setattr(installer.time, "sleep", lambda seconds: None)
 
     def certificate(app):
@@ -63,7 +68,8 @@ def fake_mac(monkeypatch, tmp_path):
                 return SimpleNamespace(returncode=0 if state["running"] else 1, stderr="", stdout="")
             if args[1] == "bootstrap":
                 state["running"] = True
-                (locations["support"] / "capability-host.sock").touch()
+                arguments = plistlib.loads(Path(args[-1]).read_bytes())["ProgramArguments"]
+                Path(arguments[arguments.index("--socket") + 1]).touch()
             if args[1] == "bootout":
                 state["running"] = False
         return SimpleNamespace(returncode=0, stderr="", stdout="")
@@ -104,10 +110,9 @@ def fake_mac(monkeypatch, tmp_path):
         return (locations["app"] / "Contents/MacOS/MailCTL Capability Host").read_text()
 
     def leftovers():
-        return [p for folder in (locations["bin"], locations["agents"], locations["app"].parent)
-                for p in folder.iterdir() if p.name.startswith(".mailctl-") and p.is_dir()]
+        return [p for p in tmp_path.rglob(".mailctl-*") if p.is_dir()]
 
-    return SimpleNamespace(locations=locations, state=state, install=install,
+    return SimpleNamespace(home=tmp_path, locations=locations, state=state, install=install, app=app,
                            installed_version=installed_version, leftovers=leftovers)
 
 
@@ -207,38 +212,41 @@ def test_a_reinstall_replaces_an_installed_app_whose_signature_broke(mac, capsys
 
 def test_a_reinstall_still_refuses_changed_files_and_names_them_all(mac):
     mac.install("1.0.0")
-    bindir = mac.locations["bin"]
-    (bindir / "mailctl").write_text("#!/bin/sh\necho edited\n")
-    (bindir / "mail").unlink()
-    (bindir / "mail").write_text("someone else's mail\n")
+    command, agent = mac.locations["bin"] / "mailctl", mac.locations["agents"] / f"{installer.LABEL}.plist"
+    command.write_text("#!/bin/sh\necho edited\n")
+    agent.write_text("edited")
     with pytest.raises(ValueError) as caught:
         mac.install("1.0.1")
-    assert str(caught.value).endswith(f": {bindir / 'mailctl'}, {bindir / 'mail'}")
+    assert str(caught.value).endswith(f": {agent}, {command}")
     assert mac.installed_version() == "1.0.0"
 
 
 # I6c: adopting names every conflict and keeps a command that may not be MailCTL's.
 
-def test_adopting_names_every_conflict_and_keeps_replaced_commands(mac, capsys):
-    bindir = mac.locations["bin"]
+def test_adopting_names_every_conflict_and_keeps_the_replaced_command(mac, capsys):
+    bindir, app = mac.locations["bin"], mac.locations["app"]
     bindir.mkdir()
+    app.mkdir(parents=True)
+    (bindir / "mailctl").write_text("#!/bin/sh\necho my own script\n")
     (bindir / "mail").write_text("#!/bin/sh\necho my own mail script\n")
     (bindir / "mctl").symlink_to("mailctl")
     with pytest.raises(ValueError) as caught:
         mac.install("1.0.0")
-    assert str(bindir / "mail") in str(caught.value) and str(bindir / "mctl") in str(caught.value)
+    assert f": {app}, {bindir / 'mailctl'}. To replace them" in str(caught.value)
 
     assert mac.install("1.0.0", adopt_existing_install=True) == 0
-    kept = sorted(bindir.glob("mail.backup-*"))
-    assert len(kept) == 1 and kept[0].read_text() == "#!/bin/sh\necho my own mail script\n"
-    assert (bindir / "mail").readlink() == Path("mailctl")
-    assert not list(bindir.glob("mctl.backup-*")), "an alias of mailctl is MailCTL's own"
-    assert f"Kept the file MailCTL replaced as {kept[0]}" in capsys.readouterr().out
+    kept = sorted(bindir.glob("*.backup-*"))
+    assert [path.read_text() for path in kept] == ["#!/bin/sh\necho my own script\n"]
+    assert (bindir / "mctl").readlink() == Path("mailctl")
+    # A short name of something else is never MailCTL's to replace.
+    assert (bindir / "mail").read_text() == "#!/bin/sh\necho my own mail script\n"
+    out = capsys.readouterr().out
+    assert f"Kept the file MailCTL replaced as {kept[0]}" in out and f"{bindir / 'mail'} belongs to something else" in out
 
 
-# I6d: SIGTERM and SIGHUP roll back like Ctrl-C, and leftovers are tidied.
+# I6d: SIGTERM, SIGHUP and Ctrl-C roll back, and leftovers are tidied.
 
-@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
 def test_a_signal_during_the_install_wait_restores_the_previous_install(mac, number):
     mac.install("1.0.0")
     before = mac.locations["manifest"].read_bytes()
@@ -281,7 +289,9 @@ def test_closing_the_window_cleans_up_the_download_after_the_installer_is_done(t
     assert [line.split()[0] for line in log.read_text().splitlines()[-3:]] == ["rolled", "hdiutil", "trash"]
 
 
-def test_leftovers_of_a_killed_install_are_put_back_kept_or_removed(tmp_path):
+def test_leftovers_of_a_killed_install_are_put_back_kept_or_removed(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PATH", "")
     bindir, agents, apps = tmp_path / "bin", tmp_path / "agents", tmp_path / "apps"
     for folder in (bindir, agents, apps):
         folder.mkdir()
@@ -296,7 +306,8 @@ def test_leftovers_of_a_killed_install_are_put_back_kept_or_removed(tmp_path):
     (bindir / ".mailctl-backup-c" / "mail").write_text("my mail")
     (apps / installer.APP_NAME).mkdir()
     (apps / ".mailctl-backup-d" / installer.APP_NAME).mkdir(parents=True)
-    installer.clean_leftovers({"bin": bindir, "agents": agents, "app": apps / installer.APP_NAME})
+    installer.clean_leftovers({"bin": bindir, "agents": agents, "app": apps / installer.APP_NAME,
+                                "support": tmp_path / "support", "manifest": tmp_path / "support" / installer.RECORD})
     assert (bindir / "mctl").read_text() == "original mctl"
     assert [p.read_text() for p in bindir.glob("mail.backup-*")] == ["my mail"]
     assert sorted(p.name for p in bindir.iterdir()) == sorted(["mctl", "mail", next(bindir.glob("mail.backup-*")).name])
@@ -312,8 +323,8 @@ def test_only_mailctl_prefix_moves_the_install(monkeypatch, tmp_path):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PREFIX", "/usr/local")
     monkeypatch.delenv("MAILCTL_PREFIX", raising=False)
-    assert installer.paths()["bin"] == tmp_path / "bin"
-    assert mailctl_paths.bin_dir() == tmp_path / "bin"
+    assert installer.paths()["bin"] == tmp_path / ".local/bin"
+    assert mailctl_paths.bin_dir() == tmp_path / ".local/bin"
     prefix = tmp_path / "prefix"
     monkeypatch.setenv("MAILCTL_PREFIX", str(prefix))
     assert installer.paths()["bin"] == prefix / "bin"
@@ -324,7 +335,6 @@ def test_only_mailctl_prefix_moves_the_install(monkeypatch, tmp_path):
 
 def test_replacing_a_host_with_the_old_identity_revokes_its_grants(monkeypatch, tmp_path):
     # macOS ties Full Disk Access to the identifier, so a saved copy of the old host would keep it.
-    import plistlib
     app = tmp_path / installer.APP_NAME
     (app / "Contents").mkdir(parents=True)
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": installer.OLD_BUNDLE_IDS[0]}))

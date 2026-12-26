@@ -2,6 +2,16 @@
 
 All notable changes to MailCTL are recorded here. MailCTL uses semantic versioning.
 
+## 1.2.0 – 2026-12-26
+
+- **MailCTL's commands are now in `~/.local/bin`.** They used to be in `~/bin`. An upgrade moves `mailctl`, `mctl` and `mail`, and leaves links in `~/bin`, so your scripts, your AI apps and your `PATH` keep working. You don't have to do anything. A folder you chose yourself with `MAILCTL_BIN_DIR` or `MAILCTL_PREFIX` stays as it is. The two hidden files MailCTL kept beside its commands are gone. macOS doesn't ask for any permission again.
+- **Short names never replace somebody else's command.** If another tool already has a `mctl` or `mail` in the commands folder, MailCTL leaves it alone and tells you. It also leaves out its `mail` when that would take the place of the one that comes with macOS.
+- **A move is only called done when the message arrived.** On Exchange accounts, Apple Mail could say a move worked when the message had left its mailbox and was in no other. After every move and archive, MailCTL now checks that the message is in the mailbox you asked for. If it isn't, MailCTL says so, and tells you how to get the message back ([#4](https://github.com/viticci/mailctl/issues/4)).
+- **MailCTL no longer makes a mailbox inside another one on an Exchange account.** Apple Mail made those on your Mac only, and mail moved into them disappeared. MailCTL now refuses and tells you where to make the mailbox instead. This and the check on moves were tested with the details in the report, not on a real Exchange server.
+- **Messages that were sent on by a mail gateway can be moved, flagged and answered.** Apple Mail knows such a message by a second id, so MailCTL took it for a different message and refused to change it. It now reads the message's own id before it decides ([#5](https://github.com/viticci/mailctl/issues/5)).
+- The Claude Code plugin finds MailCTL in either folder, so it works with this version and older ones.
+- Ctrl-C during an install puts the previous version back completely, like closing the window already did.
+
 ## 1.1.2 – 2026-12-26
 
 - **MailCTL tells you when a draft needs a fix before you send it.** Apple Mail saves text it gets from a script as a quotation, so some recipients see your own words as quoted text. MailCTL can't turn that off. The result of a new draft, a reply or a forward now says how to fix it in Mail: click in the text, choose Edit > Select All, then Format > Quote Level > Decrease. The AI tools and the command guide say so too ([#3](https://github.com/viticci/mailctl/issues/3)).

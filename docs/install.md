@@ -72,7 +72,7 @@ The app must be signed with a certificate. Ad-hoc signatures are refused. `--all
 An interactive `--bootstrap` install first asks whether to add `mailctl` to Terminal's `PATH`, if it isn't there yet, and then starts setup. To run setup yourself, or again later:
 
 ```bash
-~/bin/mailctl onboard
+~/.local/bin/mailctl onboard
 ```
 
 Setup does this, and asks before each change:
@@ -91,27 +91,27 @@ Only you can grant access to Mail's data; the installer cannot. See [permissions
 
 ### If Terminal can't find mailctl
 
-The commands are in `~/bin`. Terminal looks for commands only in the folders listed in your shell's `PATH`, and on a new Mac `~/bin` is not one of them. The full path, `~/bin/mailctl`, always works. AI apps use the full path, so they are not affected.
+The commands are in `~/.local/bin`. Terminal looks for commands only in the folders listed in your shell's `PATH`, and on a new Mac `~/.local/bin` is not one of them. The full path, `~/.local/bin/mailctl`, always works. AI apps use the full path, so they are not affected.
 
-The guided installer asks **Add mailctl to Terminal's PATH?** when the folder is missing, and yes is the default. For an install without questions, pass `--add-to-path`. The installer never edits a shell profile without one of those two, and only does it once the install has succeeded. It adds a comment and one line:
+The guided installer asks **Add mailctl to Terminal's PATH?** when your shell would not find `mailctl`, and yes is the default. After an upgrade from an older version it usually does find it, through the link in `~/bin`. For an install without questions, pass `--add-to-path`. The installer never edits a shell profile without one of those two, and only does it once the install has succeeded. It adds a comment and one line:
 
 ```bash
 # Added by MailCTL (install.sh --add-to-path)
-export PATH="$PATH:$HOME/bin"
+export PATH="$PATH:$HOME/.local/bin"
 ```
 
-`~/bin` goes last, so typing `mail` still runs the `mail` command that comes with macOS. The line goes in the file your login shell reads:
+The folder goes last, so typing `mail` still runs the `mail` command that comes with macOS. If your `PATH` already has `~/.local/bin` in front of the system's folders, the installer leaves out MailCTL's `mail` and says so. The line goes in the file your login shell reads:
 
 | Shell | File |
 | --- | --- |
 | zsh (the default on a Mac) | `~/.zprofile`, or `.zprofile` in `$ZDOTDIR` if you set that |
 | bash | The first of `~/.bash_profile`, `~/.bash_login`, and `~/.profile` that exists, or a new `~/.bash_profile` |
-| fish | `~/.config/fish/conf.d/mailctl.fish` (under `$XDG_CONFIG_HOME` if you set that), with `fish_add_path --path --append "$HOME/bin"` |
+| fish | `~/.config/fish/conf.d/mailctl.fish` (under `$XDG_CONFIG_HOME` if you set that), with `fish_add_path --path --append "$HOME/.local/bin"` |
 
-With another shell, add `~/bin` to its `PATH` yourself. If your `~/.zshrc` sets `PATH` from scratch, it replaces what `~/.zprofile` added, so put the line at the end of `~/.zshrc` instead. The change applies to new Terminal windows. To make it later, run this once and open a new window:
+With another shell, add `~/.local/bin` to its `PATH` yourself. If your `~/.zshrc` sets `PATH` from scratch, it replaces what `~/.zprofile` added, so put the line at the end of `~/.zshrc` instead. The change applies to new Terminal windows. To make it later, run this once and open a new window:
 
 ```bash
-printf '\n%s\n' 'export PATH="$PATH:$HOME/bin"' >> ~/.zprofile
+printf '\n%s\n' 'export PATH="$PATH:$HOME/.local/bin"' >> ~/.zprofile
 ```
 
 ## Access to Apple Mail's data
@@ -269,13 +269,13 @@ macOS treats the result as a different app. It may ask for Automation again. For
 
 ### Installs the installer has no record of
 
-If a MailCTL file is already in place and the installer has no record of installing it, the installer stops and names every such file. This happens when MailCTL was put there some other way, such as by hand. Look at the files, then run the command it prints, which adds `--adopt-existing-install`. A `mailctl`, `mctl` or `mail` it replaces may not be MailCTL's, so it keeps the old one beside it as `<name>.backup-<date-time>`.
+If a MailCTL file is already in place and the installer has no record of installing it, the installer stops and names every such file. This happens when MailCTL was put there some other way, such as by hand. Look at the files, then run the command it prints, which adds `--adopt-existing-install`. A `mailctl` it replaces may not be MailCTL's, so it keeps the old one beside it as `mailctl.backup-<date-time>`. A `mctl` or `mail` that belongs to something else is left alone: MailCTL works without its short names.
 
 ## Locations
 
 | Item | Default path |
 | --- | --- |
-| Commands | `~/bin/mailctl`; `~/bin/mctl` and `~/bin/mail` are links to it |
+| Commands | `~/.local/bin/mailctl`; `mctl` and `mail` beside it are links to it |
 | Host app | `~/Applications/MailCTL Capability Host.app` |
 | Background service | `~/Library/LaunchAgents/net.macstories.mailctl.capability-host.plist` |
 | Remote-access service (only if you set it up) | `~/Library/LaunchAgents/net.macstories.mailctl.mcp-http.plist` |
@@ -283,14 +283,31 @@ If a MailCTL file is already in place and the installer has no record of install
 | Support folder | `~/Library/Application Support/MailCTL` |
 | Settings and the remote-access token | `~/.config/mailctl` |
 | MailCTL's Python | `/Library/MailCTL/Python/<id>` |
-| Install record | `~/bin/.mailctl-install-manifest.json` and `~/bin/.mailctl-capability-host-app` |
+| Install record | `install-manifest.json` in the support folder |
 | Build certificate (your own builds only) | `~/Library/Application Support/MailCTL Signing` |
 
 The support folder holds the host's socket, your templates, the optional body index (which contains mail text), records of drafts made with a request id, and short-lived copies of Mail's database and of draft attachments (including files an AI app uploads over Tailscale). `<id>` is a hash of the Python files, so each Python version has its own folder.
 
-`MAILCTL_PREFIX` moves the commands, the app, and the support folder. `MAILCTL_BIN_DIR`, `MAILCTL_APP_DIR`, `MAILCTL_SUPPORT_DIR`, and `MAILCTL_LAUNCH_AGENT_DIR` move one each. An empty value counts as unset. Use the same values when you upgrade or uninstall. The background service stays in `~/Library/LaunchAgents`, where macOS loads it at login. Settings follow `MAILCTL_CONFIG_DIR` or `XDG_CONFIG_HOME`, not `MAILCTL_PREFIX`.
+`MAILCTL_PREFIX` moves the commands, the app, and the support folder. `MAILCTL_BIN_DIR`, `MAILCTL_APP_DIR`, `MAILCTL_SUPPORT_DIR`, and `MAILCTL_LAUNCH_AGENT_DIR` move one each. An empty value counts as unset. An upgrade finds the folders you chose and keeps them. Use the same values when you uninstall. The background service stays in `~/Library/LaunchAgents`, where macOS loads it at login. Settings follow `MAILCTL_CONFIG_DIR` or `XDG_CONFIG_HOME`, not `MAILCTL_PREFIX`.
 
 There is one host per user account. The background service has a fixed name, so installing to a second `MAILCTL_PREFIX` does not give you a second copy: the installer stops, or with `--adopt-existing-install` moves the service to the new location.
+
+### Upgrading from 1.1.2 or earlier
+
+Before 1.2.0 the commands were in `~/bin`. An upgrade moves them to `~/.local/bin` and leaves links in `~/bin`, so scripts, AI apps and a `PATH` that name the old folder keep working. You don't have to change anything. The two hidden files MailCTL kept in `~/bin` are gone; the install record is in the support folder.
+
+- **A folder you chose stays.** If you installed with `MAILCTL_BIN_DIR` or `MAILCTL_PREFIX`, nothing moves. MailCTL could not record that choice before 1.2.0, so if you had chosen `~/bin` itself, install once with `MAILCTL_BIN_DIR="$HOME/bin"` to keep it there.
+- **Another `mailctl` in `~/.local/bin`** stops the upgrade before anything changes, and the installer names it.
+- **If `~/.local/bin` can't be written**, the commands stay in `~/bin`, and the next upgrade tries again.
+
+### Going back to 1.1.2
+
+Older versions don't know the new folder, so remove this one first. Your settings, templates and macOS permissions stay.
+
+1. If you use remote access, turn it off: `mailctl mcp uninstall tailscale`.
+2. Run the [uninstaller](#uninstall). You can leave your AI apps connected.
+3. Download the disk image from the [1.1.2 release](https://github.com/viticci/mailctl/releases/tag/v1.1.2) and install it.
+4. Run `~/bin/mailctl mcp install` to connect the AI apps again. An app you connected with 1.2.0 or later has the new path, and this gives it the old one.
 
 ### The host app
 
@@ -325,7 +342,8 @@ From a checkout, `./uninstall.sh` is the same script. Notes:
 - If you use the Claude Code plugin, run `claude plugin uninstall mailctl@mailctl` first. Until then, `mailctl mcp uninstall` reports an error for Claude Code and still disconnects the other apps.
 - Claude Code and Codex are disconnected with their own commands. If `claude` or `codex` is not on your `PATH`, MailCTL says the app was not disconnected and names the command to run later.
 - The uninstaller needs the installed app and the install record. It removes the app, the commands, and the background service, and only the files that still match the record. If one changed, it stops and names it.
-- If the installer added `~/bin` to your `PATH`, the uninstaller removes that line, unless `~/bin` still holds something else, such as another app's command.
+- It also removes the links an upgrade left in `~/bin`. It never removes `~/bin` or `~/.local/bin` themselves, or a command that isn't MailCTL's.
+- If the installer added a folder to your `PATH`, the uninstaller removes that line, unless the folder still holds something else, such as another app's command.
 - `--dry-run` checks that the files match and removes nothing. It refuses, as the real run does, while remote access is set up.
 - It does not touch Apple Mail.
 

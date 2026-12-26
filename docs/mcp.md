@@ -92,7 +92,7 @@ One entry covers both parts of Grok Build:
   mcp list` shows only servers from its own `~/.grok/config.toml`, so
   `mailctl` is not there. If `grok inspect` says `[disabled]`, you turned
   off Cursor's servers for `grok`; run `grok mcp add mailctl --
-  ~/bin/mailctl mcp serve` instead.
+  ~/.local/bin/mailctl mcp serve` instead.
 
 ### Antigravity
 
@@ -129,7 +129,7 @@ there.
 3. For **Command**, paste what this prints in Terminal:
 
    ```bash
-   echo "$HOME/bin/mailctl mcp serve"
+   echo "$HOME/.local/bin/mailctl mcp serve"
    ```
 
    If you installed MailCTL somewhere else, the last line of `mailctl mcp
@@ -166,8 +166,10 @@ claude plugin install mailctl@mailctl
 mailctl mcp install claude-code
 ```
 
-The plugin runs `~/bin/mailctl`. If MailCTL is installed somewhere else,
-skip the plugin and use `mailctl mcp install claude-code` alone.
+The plugin runs `~/.local/bin/mailctl`, then `~/bin/mailctl` (where MailCTL
+was before 1.2.0), then the `mailctl` on your `PATH`. To run another one, set
+`MAILCTL_BIN` to its full path where you start Claude Code, or skip the plugin
+and use `mailctl mcp install claude-code` alone.
 
 Without the plugin, Claude Code shows the tools as
 `mcp__mailctl__mailctl_search` and so on. With the plugin, the names

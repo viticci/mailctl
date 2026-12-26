@@ -271,7 +271,7 @@ def install_client(client: str, *, yes: bool = False, dry_run: bool = False, por
             duplicate = _claude_user_server()
             entry.update(ok=True, plugin=plugin, removedDuplicate=False)
             if duplicate:
-                if duplicate.get("command") != str(launcher) or duplicate.get("args") != ["mcp", "serve"]:
+                if not launcher_mod.same_command(str(duplicate.get("command")), launcher) or duplicate.get("args") != ["mcp", "serve"]:
                     return {**entry, "ok": False, "error": "The plugin is enabled, but the separate mailctl connection uses a custom command. Review it in Claude Code before removing it."}
                 if not dry_run:
                     claude = which("claude")

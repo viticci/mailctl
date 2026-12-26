@@ -351,7 +351,7 @@ The host itself never uses the network.
   sending Apple Events. It is not sandboxed. Opened by hand it shows a note
   and quits; its LaunchAgent starts it.
 - **Not verified: the `mailctl` command.** It is a shell script in
-  `~/bin` that runs the root-owned Python on the code in the app's
+  `~/.local/bin` that runs the root-owned Python on the code in the app's
   `lib` folder. Anything running as you could replace it, or those
   files. It has no Full Disk Access, and the host never runs those
   files. That is the same boundary as the socket, described under

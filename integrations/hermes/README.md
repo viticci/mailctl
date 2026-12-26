@@ -4,7 +4,7 @@ Install MailCTL first. Then check it and add its MCP server to Hermes:
 
 ```bash
 mailctl doctor --for-agent --json
-hermes mcp add mailctl --command "$HOME/bin/mailctl" --args mcp serve
+hermes mcp add mailctl --command "$HOME/.local/bin/mailctl" --args mcp serve
 hermes mcp test mailctl
 ```
 
@@ -44,7 +44,8 @@ token.
 `manifest.yaml` is a proposed entry for Hermes's `optional-mcps` catalog.
 It has not been submitted. It starts the installed MailCTL over stdio and
 enables the read tools by default; the tools that change mail and
-`mailctl_run` must be selected. `MAILCTL_BIN` overrides `~/bin/mailctl`.
+`mailctl_run` must be selected. It finds `mailctl` in
+`~/.local/bin`, then in `~/bin`, then on `PATH`. `MAILCTL_BIN` names another one.
 
 `tests/unit/test_hermes_manifest.py` checks that every default tool exists
 and is read-only. Before submitting the manifest, check the installed

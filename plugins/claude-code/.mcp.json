@@ -1,8 +1,11 @@
 {
   "mcpServers": {
     "mailctl": {
-      "command": "${HOME}/bin/mailctl",
-      "args": ["mcp", "serve"]
+      "command": "/bin/sh",
+      "args": [
+        "-c",
+        "for cli in \"$MAILCTL_BIN\" \"$HOME/.local/bin/mailctl\" \"$HOME/bin/mailctl\"; do [ -f \"$cli\" ] && [ -x \"$cli\" ] && exec \"$cli\" mcp serve; done; cli=\"$(command -v mailctl)\" && exec \"$cli\" mcp serve; echo \"MailCTL is not installed in ~/.local/bin or ~/bin, and mailctl is not on PATH: https://github.com/viticci/mailctl#install\" >&2; exit 127"
+      ]
     }
   }
 }

@@ -946,6 +946,21 @@ def test_plugin_migration_removes_only_the_matching_user_server(home, runs, monk
     assert runs["calls"] == []
 
 
+def test_a_user_server_with_the_old_path_is_the_same_install(home, runs, monkeypatch):
+    """An app connected before 1.2.0 names ~/bin/mailctl, now a link to ~/.local/bin/mailctl."""
+    _plugin(home)
+    monkeypatch.setattr(installers, "which", lambda name: "/usr/bin/claude")
+    new, old = home / ".local/bin/mailctl", home / "bin/mailctl"
+    for path in (new, old):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.unlink(missing_ok=True)
+    new.write_text("")
+    old.symlink_to(new)
+    monkeypatch.setenv("MAILCTL_MCP_LAUNCHER", str(new))
+    (home / ".claude.json").write_text(json.dumps({"mcpServers": {"mailctl": {"command": str(old), "args": ["mcp", "serve"]}}}))
+    assert installers.install_client("claude-code")["removedDuplicate"] is True
+
+
 def test_plugin_duplicate_removal_failure_is_not_success(home, runs, monkeypatch):
     _plugin(home)
     monkeypatch.setattr(installers, "which", lambda name: "/usr/bin/claude")

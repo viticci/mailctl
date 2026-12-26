@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import sys
 from typing import Any
 
@@ -18,7 +19,7 @@ from .broker import (
 )
 from .doctor import build as doctor_build, run_doctor
 from .jsonutil import emit_json
-from .paths import bin_dir, cli_path, host_executable_path, host_app_path
+from .paths import cli_path, host_executable_path, host_app_path
 
 
 def _interactive() -> bool:
@@ -40,8 +41,10 @@ def _prompt(message: str, *, default_yes: bool) -> bool:
 
 def _command() -> str:
     """How to type `mailctl` in this window: its full path when the shell would not find it."""
-    folders = [os.path.normpath(item) for item in os.environ.get("PATH", "").split(os.pathsep) if item]
-    return "mailctl" if str(bin_dir()) in folders or not cli_path().is_file() else shlex.quote(str(cli_path()))
+    installed, found = cli_path(), shutil.which("mailctl")
+    # PATH may lead to it through the link an upgrade to 1.2.0 leaves in ~/bin.
+    works = not installed.is_file() or (found and os.path.samefile(found, installed))
+    return "mailctl" if works else shlex.quote(str(installed))
 
 
 def _guidance(fda: str) -> str:

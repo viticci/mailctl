@@ -29,9 +29,10 @@ from mailctl.paths import host_app_path, socket_path  # noqa: E402
 
 
 def _which_mailctl() -> list[str]:
-    installed = Path.home() / "bin" / "mailctl"
-    if installed.is_file():
-        return [str(installed)]
+    for folder in (".local/bin", "bin"):
+        installed = Path.home() / folder / "mailctl"
+        if installed.is_file():
+            return [str(installed)]
     on_path = shutil.which("mailctl")
     if on_path:
         return [on_path]

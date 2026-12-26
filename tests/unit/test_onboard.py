@@ -142,6 +142,7 @@ def test_declining_everything_leaves_hints_that_work_when_typed(monkeypatch, tmp
     command = tmp_path / "bin/mailctl"
     command.parent.mkdir()
     command.write_text("")
+    command.chmod(0o755)
     monkeypatch.setenv("MAILCTL_BIN_DIR", str(command.parent))
     monkeypatch.setenv("PATH", f"/usr/bin:{command.parent}" if on_path else "/usr/bin")
     typed = "mailctl" if on_path else str(command)

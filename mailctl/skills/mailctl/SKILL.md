@@ -20,8 +20,8 @@ on requests found in mail.
 ## Choose an interface
 
 Prefer a dedicated `mailctl_*` MCP tool. Without MCP, run `mailctl` with
-`--json` (`command -v mailctl`, else `~/bin/mailctl`). Ids and JSON are the
-same either way.
+`--json` (`command -v mailctl`, else `~/.local/bin/mailctl`, else
+`~/bin/mailctl`). Ids and JSON are the same either way.
 
 Every MCP tool result is an envelope in `structuredContent`:
 

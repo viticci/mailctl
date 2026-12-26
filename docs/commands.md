@@ -1262,7 +1262,7 @@ A shortened result:
 
 ```json
 {
-  "status": "ok", "version": "1.1.2", "protocolVersion": 1, "accessLevel": "read-write",
+  "status": "ok", "version": "1.2.0", "protocolVersion": 1, "accessLevel": "read-write",
   "writes": {"available": true, "automation": "authorized",
              "verbs": {"archive": true, "draft-create": true, "flag": true},
              "reserved": {"trash": false, "junk": false},
@@ -1359,7 +1359,7 @@ and `fish`; zsh is the default). It completes every command name.
 ### `version`, `help`, `splash`
 
 `mailctl version --json` returns
-`{"name": "mailctl", "version": "1.1.2", "protocolVersion": 1}`.
+`{"name": "mailctl", "version": "1.2.0", "protocolVersion": 1}`.
 `mailctl --version` and `-V` print the same version.
 `mailctl help COMMAND` is the same as `mailctl COMMAND --help`.
 

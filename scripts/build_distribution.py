@@ -331,7 +331,7 @@ def build(output: Path, signing: dict, release: bool, cache: Path) -> Path:
     pin = config["architectures"][architecture]
     expected_id = recorded_runtime_id(config, architecture, signing["identity"]) if release else None
     shutil.copytree(prepared_runtime(archive, pin, signing, release, cache, expected_id), runtime, symlinks=True)
-    # The client (the ~/bin/mailctl shim) runs these files. The host never
+    # The client (the ~/.local/bin/mailctl shim) runs these files. The host never
     # imports them: it runs the same files from the archive below.
     shutil.copytree(ROOT / "mailctl", library / "mailctl", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     compile_bytecode(runtime / "bin/python3.13", library / "mailctl")

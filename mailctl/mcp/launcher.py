@@ -39,6 +39,18 @@ def launcher_path() -> Path:
     return installed
 
 
+def same_command(command: str, launcher: Path) -> bool:
+    """Whether an app's entry runs this install: by its path, or by the old one.
+
+    Before 1.2.0 the command was ~/bin/mailctl, which is a link to it now."""
+    if command == str(launcher):
+        return True
+    try:
+        return Path(command).expanduser().samefile(launcher)
+    except OSError:
+        return False
+
+
 def serve_argv(launcher: Path | None = None) -> list[str]:
     path = launcher or launcher_path()
     return [str(path), "mcp", "serve"]
