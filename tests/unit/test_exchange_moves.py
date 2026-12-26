@@ -107,6 +107,9 @@ def test_a_move_into_a_mailbox_only_this_mac_has_is_refused_before_mail_is_asked
     exchange.paths.append("Projects/Projects/2026")
     code, payload = run("move", None, ids=["11"], mailbox="Projects/2026")
     assert (code, payload["code"], exchange.sent) == (2, "mailbox_not_found", [])
+    # With a Projects/Projects of its own, the path is a real one on the server.
+    exchange.paths.append("Projects/Projects")
+    assert run("move", None, ids=["11"], mailbox="Projects/2026")[1].get("code") is None and exchange.sent
 
 
 def test_a_nested_mailbox_on_exchange_is_refused_before_mail_is_asked(exchange):

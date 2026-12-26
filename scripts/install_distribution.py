@@ -138,16 +138,28 @@ def env_path(name, default):
 
 
 def installed_folders(home):
-    """The app and support folders of an install somebody put elsewhere, from the
-    host's own launchd file. Empty when there is none, or the app is gone."""
-    try:
+    """The app, support and service folders of an install somebody put elsewhere.
+
+    The host's launchd file names the first two. With a folder of its own for
+    that file, the `mailctl` command names all three. Empty when there is
+    neither, or the app is gone.
+    """
+    def usable(folders):
+        return folders if folders["app"].name == APP_NAME and folders["app"].is_dir() else {}
+    found = {}
+    with contextlib.suppress(OSError, plistlib.InvalidFileException, LookupError, TypeError, ValueError):
         with open(home / f"Library/LaunchAgents/{LABEL}.plist", "rb") as handle:
             arguments = plistlib.load(handle)["ProgramArguments"]
-        app = Path(arguments[0]).parents[2]
-        support = Path(arguments[arguments.index("--socket") + 1]).parent
-    except (OSError, plistlib.InvalidFileException, LookupError, TypeError, ValueError):
-        return {}
-    return {"app": app, "support": support} if app.name == APP_NAME and app.is_dir() else {}
+        found = usable({"app": Path(arguments[0]).parents[2], "support": Path(arguments[arguments.index("--socket") + 1]).parent})
+    for command in filter(None, (shutil.which("mailctl"), home / ".local/bin/mailctl", home / "bin/mailctl")):
+        if found:
+            break
+        with contextlib.suppress(OSError, LookupError, ValueError):
+            words = shlex.split(Path(command).read_text())
+            exports = dict(word.split("=", 1) for word in words if word.startswith("MAILCTL_") and "=" in word)
+            found = usable({"app": Path(exports["MAILCTL_CAPABILITY_HOST_APP"]), "support": Path(exports["MAILCTL_SUPPORT_DIR"]),
+                            "agents": Path(exports["MAILCTL_LAUNCH_AGENT_DIR"])})
+    return found
 
 
 def paths():
@@ -160,7 +172,7 @@ def paths():
         "bin": env_path("MAILCTL_BIN_DIR", prefix / "bin") if chosen else home / ".local/bin",
         "app": found.get("app") or env_path("MAILCTL_APP_DIR", prefix / "Applications") / APP_NAME,
         "support": found.get("support") or env_path("MAILCTL_SUPPORT_DIR", prefix / "Library/Application Support/MailCTL"),
-        "agents": env_path("MAILCTL_LAUNCH_AGENT_DIR", home / "Library/LaunchAgents"),
+        "agents": found.get("agents") or env_path("MAILCTL_LAUNCH_AGENT_DIR", home / "Library/LaunchAgents"),
     }
     for name, path in result.items():
         resolved = path.resolve()
@@ -197,8 +209,11 @@ def writable(folder):
 
 def command_folders(locations):
     """Every folder this install's commands, or a record from before 1.2.0, can be in."""
-    # The last one is where MAILCTL_PREFIX puts them, beside the app's folder.
-    folders = [locations["bin"], Path.home() / "bin", Path.home() / ".local/bin", locations["app"].parents[1] / "bin"]
+    folders = [locations["bin"], Path.home() / "bin", Path.home() / ".local/bin"]
+    # MAILCTL_PREFIX puts them beside the app's folder, and beside Library.
+    folders.append(locations["app"].parents[1] / "bin")
+    if len(locations["support"].parents) > 2:
+        folders.append(locations["support"].parents[2] / "bin")
     with contextlib.suppress(OSError, ValueError, LookupError, TypeError):
         folders.append(Path(json.loads(locations["manifest"].read_text())["bin"]))
     try:

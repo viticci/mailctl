@@ -189,6 +189,31 @@ def test_an_older_install_under_a_prefix_is_found_through_its_service(mac, monke
     assert not mac.new.exists() and not mac.locations["app"].exists()
 
 
+@pytest.mark.parametrize("since", ["1.1.2", "1.2.0"])
+@pytest.mark.parametrize("own", ["APP_DIR", "SUPPORT_DIR", "LAUNCH_AGENT_DIR"])
+def test_a_prefix_with_one_more_folder_of_its_own_is_upgraded_in_place(mac, monkeypatch, since, own):
+    """PhotoCTL put a second app beside such an install when the variables were not set again."""
+    prefix, extra = mac.home / "prefix", mac.home / "extra"
+    monkeypatch.setenv("MAILCTL_PREFIX", str(prefix))
+    monkeypatch.setenv(f"MAILCTL_{own}", str(extra))
+    where = REAL_PATHS()
+    monkeypatch.setenv("PATH", f"/usr/bin:{prefix / 'bin'}")
+    if since == "1.2.0":
+        mac.install(since)
+    else:
+        mac.locations.update(agents=where["agents"])
+        mac.old(since, bindir=where["bin"], app=where["app"], support=where["support"])
+    monkeypatch.delenv("MAILCTL_PREFIX")
+    monkeypatch.delenv(f"MAILCTL_{own}")
+    if own != "LAUNCH_AGENT_DIR":
+        monkeypatch.setenv("PATH", "/usr/bin")  # Its service alone leads to it.
+    assert mac.install("1.2.1") == 0
+    apps = [path for path in mac.home.rglob(installer.APP_NAME) if not path.is_relative_to(mac.home / "source")]
+    assert apps == [where["app"]] and (apps[0] / "Contents/MacOS/MailCTL Capability Host").read_text() == "1.2.1"
+    assert len(list(mac.home.rglob(f"{installer.LABEL}.plist"))) == 1
+    assert names(where["bin"]) == ["mail", "mailctl", "mctl"] and not mac.new.exists()
+
+
 def test_choosing_another_folder_later_takes_every_old_path_along(mac, monkeypatch):
     mac.old()
     mac.install("1.2.0")
@@ -377,6 +402,17 @@ def test_a_signal_after_the_switch_leaves_the_new_version_complete(mac, monkeypa
     monkeypatch.setattr(installer, "remove", lambda path: (os.kill(os.getpid(), number), real(path)))
     assert mac.install("1.2.0") == 0
     assert_moved(mac)
+
+
+@pytest.mark.parametrize("folder", ["bin", ".local/bin"])
+def test_an_uninstall_that_cannot_write_a_folder_removes_nothing(mac, folder):
+    mac.old()
+    mac.install("1.2.0")
+    (mac.home / folder).chmod(0o555)
+    before = tree(mac.home)
+    with pytest.raises(ValueError, match="Nothing was removed"):
+        mac.uninstall()
+    assert tree(mac.home) == before and mac.state["running"]
 
 
 # --- adopting, and going back ---------------------------------------------------------------

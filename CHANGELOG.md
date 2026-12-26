@@ -12,6 +12,8 @@ All notable changes to MailCTL are recorded here. MailCTL uses semantic versioni
 - The Claude Code plugin finds MailCTL in either folder, so it works with this version and older ones.
 - Ctrl-C during an install puts the previous version back completely, like closing the window already did.
 
+Thanks to PeterGracar, who reported both problems with everything needed to find them.
+
 ## 1.1.2 – 2026-12-26
 
 - **MailCTL tells you when a draft needs a fix before you send it.** Apple Mail saves text it gets from a script as a quotation, so some recipients see your own words as quoted text. MailCTL can't turn that off. The result of a new draft, a reply or a forward now says how to fix it in Mail: click in the text, choose Edit > Select All, then Format > Quote Level > Decrease. The AI tools and the command guide say so too ([#3](https://github.com/viticci/mailctl/issues/3)).

@@ -629,7 +629,9 @@ def _build_targets(verb: str, args: argparse.Namespace) -> tuple[list[dict[str, 
                 if key not in exchange_paths:
                     exchange_paths[key] = _index_paths(key)[0]
                 asked, paths = _parts(destination), exchange_paths[key]
-                if any(_local_only(asked, path) for path in paths) and not any(_is_the_mailbox(asked, path) for path in paths):
+                # A real Parent/Parent/Child has a Parent/Parent that is listed too.
+                if any(_local_only(asked, path) and path[:-1] not in paths for path in paths) \
+                        and not any(_is_the_mailbox(asked, path) for path in paths):
                     raise WriteError(
                         f"{destination} is on this Mac only: the Exchange server does not have it, and mail moved there "
                         "drops out of Mail. Nothing was moved.",
