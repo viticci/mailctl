@@ -3,7 +3,6 @@
 Every home folder is a scratch one. The install itself is the fake Mac's.
 """
 import os
-from pathlib import Path
 import signal
 import subprocess
 import sys

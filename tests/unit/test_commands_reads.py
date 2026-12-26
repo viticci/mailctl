@@ -15,7 +15,6 @@ def test_the_handlers_cover_exactly_the_hosted_reads():
 
 
 def _run(name: str, *argv: str):
-    loaded_commands()
     return COMMANDS[name]([name, *argv])
 
 

@@ -5,7 +5,7 @@ import pytest
 
 from mailctl.engine.bodyindex import BodyIndex
 from tests.fixtures.builders import write_emlx
-from mailctl.engine.load import loaded_commands
+from mailctl.engine import load  # noqa: F401 - registers every command
 from mailctl.engine.locator import messages_dir
 from mailctl.engine.registry import COMMANDS
 from mailctl.engine.store import EnvelopeStore
@@ -13,7 +13,6 @@ from tests.unit.conftest import _msg, LOCAL_UUID
 
 
 def run(*args):
-    loaded_commands()
     return COMMANDS['search'](['search', *args])
 
 

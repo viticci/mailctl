@@ -202,10 +202,9 @@ def test_largest_valid_id_is_a_lookup_not_a_usage_error(mail_env):
 
 def test_unexpected_exception_is_json_not_a_traceback(mail_env, monkeypatch):
     """Whatever breaks inside a handler, stderr stays one JSON object."""
-    from mailctl.engine.load import loaded_commands
+    from mailctl.engine import load  # noqa: F401 - registers every command
     from mailctl.engine.registry import COMMANDS
 
-    loaded_commands()
 
     def explode(argv):
         raise RuntimeError("boom")
@@ -221,10 +220,9 @@ def test_a_read_refused_in_a_mail_folder_names_the_missing_grant(mail_env, monke
     `internal: PermissionError`, which tells nobody what to fix."""
     from pathlib import Path
 
-    from mailctl.engine.load import loaded_commands
+    from mailctl.engine import load  # noqa: F401 - registers every command
     from mailctl.engine.registry import COMMANDS
 
-    loaded_commands()
     refused = {"path": str(Path.home() / "Library/Accounts/Accounts4.sqlite")}
 
     def read(argv):

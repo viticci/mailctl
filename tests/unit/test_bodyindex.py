@@ -277,9 +277,8 @@ def test_a_killed_build_keeps_its_saved_rows_and_update_finishes_it(mail_env, tm
         assert status["index"] == "incomplete"
         assert status["count"] == 4
         # Search never answers from a partial index, and says why.
-        from mailctl.engine.load import loaded_commands
+        from mailctl.engine import load  # noqa: F401 - registers every command
         from mailctl.engine.registry import COMMANDS
-        loaded_commands()
         result = COMMANDS["search"](["search", "widget", "--body"])
         assert result["meta"]["bodyIndex"] == "scan"
         assert any(w.startswith("body_index_incomplete") for w in result["warnings"])

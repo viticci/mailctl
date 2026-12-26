@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from mailctl.engine.load import loaded_commands
+from mailctl.engine import load  # noqa: F401 - registers every command
 from mailctl.engine.registry import COMMANDS
 from tests.fixtures.builders import write_emlx
 from tests.unit.conftest import ACCOUNT_UUID, STORE_UUID
@@ -29,7 +29,6 @@ HEAD = (
 
 
 def run(command: str, *argv: str):
-    loaded_commands()
     return COMMANDS[command]([command, *argv])
 
 

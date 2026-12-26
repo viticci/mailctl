@@ -411,6 +411,23 @@ def _run_argv(arguments: dict[str, Any]) -> list[str]:
     return [str(item) for item in args]
 
 
+def _message_props() -> dict[str, Any]:
+    """The `ids` and `account` arguments of every tool that changes messages."""
+    return {
+        "ids": array_prop(
+            "Message ids, as mailctl_inbox and mailctl_search return them.",
+            items=message_id_prop(_ID),
+            min_items=1,
+            max_items=100,
+        ),
+        "account": string_prop(
+            "Refuse unless each message is in this Mail account. It never moves "
+            "a message to another account.",
+            max_length=512,
+        ),
+    }
+
+
 TOOLS: list[ToolSpec] = [
     ToolSpec(
         name="mailctl_doctor",
@@ -750,17 +767,7 @@ TOOLS: list[ToolSpec] = [
         ),
         input_schema=object_schema(
             {
-                "ids": array_prop(
-                    "Message ids, as mailctl_inbox and mailctl_search return them.",
-                    items=message_id_prop(_ID),
-                    min_items=1,
-                    max_items=100,
-                ),
-                "account": string_prop(
-                    "Refuse unless each message is in this Mail account. It never moves "
-                    "a message to another account.",
-                    max_length=512,
-                ),
+                **_message_props(),
                 "mailbox": string_prop(
                     "Archive somewhere other than the account's archive mailbox. Trash and "
                     "Junk are refused unless the user has allowed them.",
@@ -785,17 +792,7 @@ TOOLS: list[ToolSpec] = [
         ),
         input_schema=object_schema(
             {
-                "ids": array_prop(
-                    "Message ids, as mailctl_inbox and mailctl_search return them.",
-                    items=message_id_prop(_ID),
-                    min_items=1,
-                    max_items=100,
-                ),
-                "account": string_prop(
-                    "Refuse unless each message is in this Mail account. It never moves "
-                    "a message to another account.",
-                    max_length=512,
-                ),
+                **_message_props(),
                 "mailbox": string_prop(
                     "Destination mailbox, as Mail names it, for example Archive.",
                     max_length=1024,
@@ -817,17 +814,7 @@ TOOLS: list[ToolSpec] = [
         ),
         input_schema=object_schema(
             {
-                "ids": array_prop(
-                    "Message ids, as mailctl_inbox and mailctl_search return them.",
-                    items=message_id_prop(_ID),
-                    min_items=1,
-                    max_items=100,
-                ),
-                "account": string_prop(
-                    "Refuse unless each message is in this Mail account. It never moves "
-                    "a message to another account.",
-                    max_length=512,
-                ),
+                **_message_props(),
                 "flagged": boolean_prop("True to flag, false to clear the flag. Default true."),
                 "expect": _EXPECT_EACH,
             },
@@ -842,17 +829,7 @@ TOOLS: list[ToolSpec] = [
         description="Mark messages read, or mark them unread with read false.",
         input_schema=object_schema(
             {
-                "ids": array_prop(
-                    "Message ids, as mailctl_inbox and mailctl_search return them.",
-                    items=message_id_prop(_ID),
-                    min_items=1,
-                    max_items=100,
-                ),
-                "account": string_prop(
-                    "Refuse unless each message is in this Mail account. It never moves "
-                    "a message to another account.",
-                    max_length=512,
-                ),
+                **_message_props(),
                 "read": boolean_prop("True to mark read, false to mark unread. Default true."),
                 "expect": _EXPECT_EACH,
             },

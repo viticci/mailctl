@@ -9,13 +9,12 @@ import pytest
 
 from mailctl.engine import commands_reads
 from mailctl.engine.commands_reads import STATS_CATEGORY_NAMES, cmd_stats
-from mailctl.engine.load import loaded_commands
+from mailctl.engine import load  # noqa: F401 - registers every command
 from mailctl.engine.registry import COMMANDS
 from mailctl.paths import stats_emlx_cache_path
 
 
 def _run(*argv: str):
-    loaded_commands()
     return COMMANDS["stats"](["stats", *argv])
 
 

@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
-
-from .registry import COMMANDS, dispatch, register
-
-Handler = Callable[[list[str]], dict[str, Any]]
+from .registry import COMMANDS, Handler, dispatch, register
 
 __all__ = ["COMMANDS", "Handler", "dispatch", "register"]

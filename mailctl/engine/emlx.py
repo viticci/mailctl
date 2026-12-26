@@ -621,8 +621,7 @@ def snippet(text: str, terms: Iterable[str], *, radius: int = 80) -> str:
         if index >= 0:
             break
     if index < 0:
-        clipped = text[: radius * 2].strip()
-        return clipped
+        return text[: radius * 2].strip()
     if len(lowered) != len(text):
         index = _original_index(text, index)
     start = max(0, index - radius)

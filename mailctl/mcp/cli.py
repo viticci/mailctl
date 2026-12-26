@@ -301,8 +301,6 @@ def run_config(args: argparse.Namespace, json_mode: bool) -> int:
         }
     else:
         payload = config_snippet(client=client, fmt=fmt)
-        if payload.get("error"):
-            return _usage_error(str(payload["error"]), json_mode)
     copied = bool(getattr(args, "copy", False)) and copy_text(str(payload.get("text") or ""))
     payload["copied"] = copied
     if json_mode:

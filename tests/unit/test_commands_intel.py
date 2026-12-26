@@ -32,12 +32,7 @@ def test_sql_backed_command_requires_envelope_index(tmp_path: Path, monkeypatch)
 
 
 def test_inbox_subjects_and_primary_reason(tmp_path: Path, monkeypatch):
-    from tests.fixtures.make_store import build
-
-    root = tmp_path / "V10"
-    build(root)
-    monkeypatch.setenv("MAILCTL_MAIL_ROOT", str(root))
-    monkeypatch.setenv("MAILCTL_SUPPORT_DIR", str(tmp_path / "support"))
+    _intel_env(tmp_path, monkeypatch)
     payload = cmd_inbox(["inbox", "--limit", "20", "--json"])
     assert payload["status"] == "ok"
     assert payload["count"] >= 1
@@ -149,18 +144,9 @@ def test_flags_smart_mailboxes_rules_use_live_plist_shapes(tmp_path: Path, monke
 
 
 def test_summaries_carry_labels(tmp_path: Path, monkeypatch):
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     rows = cmd_summaries(["summaries", "--limit", "10", "--json"])["messages"]
     assert any("INBOX" in {label["name"] for label in row["labels"]} for row in rows)
-
-
-def _built_store(tmp_path: Path, monkeypatch) -> None:
-    from tests.fixtures.make_store import build
-
-    root = tmp_path / "V10"
-    build(root)
-    monkeypatch.setenv("MAILCTL_MAIL_ROOT", str(root))
-    monkeypatch.setenv("MAILCTL_SUPPORT_DIR", str(tmp_path / "support"))
 
 
 def test_inbox_rows_carry_gmail_label_membership(tmp_path: Path, monkeypatch):
@@ -168,7 +154,7 @@ def test_inbox_rows_carry_gmail_label_membership(tmp_path: Path, monkeypatch):
 
     Without the label the row reports role=archive and reads as archived.
     """
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     payload = cmd_inbox(["inbox", "--limit", "50", "--json"])
     by_id = {row["id"]: row for row in payload["messages"]}
     row = by_id[101]
@@ -179,7 +165,7 @@ def test_inbox_rows_carry_gmail_label_membership(tmp_path: Path, monkeypatch):
 
 
 def test_category_views_carry_labels_too(tmp_path: Path, monkeypatch):
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     payload = cmd_primary(["primary", "--limit", "50", "--json"])
     labelled = [row for row in payload["messages"] if row["labels"]]
     assert labelled, "primary returned no row with label membership"
@@ -188,7 +174,7 @@ def test_category_views_carry_labels_too(tmp_path: Path, monkeypatch):
 
 def test_inbox_count_is_total_matches_not_page_size(tmp_path: Path, monkeypatch):
     """`count` is the match total and meta.returned is the page."""
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     full = cmd_inbox(["inbox", "--limit", "50", "--json"])
     assert full["count"] > 2, "fixture needs more than two inbox rows"
     page = cmd_inbox(["inbox", "--limit", "2", "--json"])
@@ -203,7 +189,7 @@ def test_minimal_threads_group_by_conversation_not_into_one(tmp_path: Path, monk
     With minimal rows omitting it, every message collapsed into a single
     thread whose reference read "conv:None".
     """
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     standard = cmd_inbox(["inbox", "--threads", "--limit", "20", "--json"])
     minimal = cmd_inbox(["inbox", "--threads", "--fields", "minimal", "--limit", "20", "--json"])
     assert len(minimal["threads"]) == len(standard["threads"]) > 1
@@ -225,7 +211,7 @@ def test_attachment_content_is_the_exact_bytes_with_their_hash(tmp_path: Path, m
     import base64
     import hashlib
 
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     payload = _attachment(["103", "--part", "2.2", "--content"])
     item = payload["attachment"]
     assert payload["status"] == "ok"
@@ -238,7 +224,7 @@ def test_attachment_content_is_the_exact_bytes_with_their_hash(tmp_path: Path, m
 
 
 def test_attachment_content_says_why_there_are_no_bytes(tmp_path: Path, monkeypatch):
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     missing = _attachment(["103", "--part", "3", "--content"])
     assert missing["status"] == "partial"
     assert missing["attachment"]["availability"] == "not_downloaded"
@@ -253,7 +239,7 @@ def test_attachment_content_says_why_there_are_no_bytes(tmp_path: Path, monkeypa
 def test_attachment_content_needs_a_part_and_a_sane_limit(tmp_path: Path, monkeypatch):
     from mailctl.engine.errors import UsageError
 
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     with pytest.raises(UsageError):
         _attachment(["103", "--content"])
     with pytest.raises((UsageError, SystemExit)):
@@ -261,7 +247,7 @@ def test_attachment_content_needs_a_part_and_a_sane_limit(tmp_path: Path, monkey
 
 
 def test_save_copies_an_attachment_kept_inside_the_message(tmp_path: Path, monkeypatch):
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     listed = _attachment(["103"])["attachments"]
     downloaded = [row for row in listed if row["downloaded"]]
     saved = _attachment(["103", "--save", str(tmp_path / "out")])["saved"]
@@ -271,7 +257,7 @@ def test_save_copies_an_attachment_kept_inside_the_message(tmp_path: Path, monke
 
 def test_saving_an_attachment_mail_has_not_downloaded_is_partial(tmp_path: Path, monkeypatch):
     """It used to answer `ok` with nothing saved."""
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     missing = next(row["partId"] for row in _attachment(["103"])["attachments"] if not row["downloaded"])
     payload = _attachment(["103", "--part", missing, "--save", str(tmp_path / "out")])
     assert (payload["status"], payload["saved"]) == ("partial", [])
@@ -280,7 +266,7 @@ def test_saving_an_attachment_mail_has_not_downloaded_is_partial(tmp_path: Path,
 
 def test_part_saves_only_that_attachment(tmp_path: Path, monkeypatch):
     """`--part 2 --save` used to save every file."""
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     wanted = [row["partId"] for row in _attachment(["103"])["attachments"] if row["downloaded"]][-1]
     saved = _attachment(["103", "--part", wanted, "--save", str(tmp_path / "out")])["saved"]
     assert [row["partId"] for row in saved] == [wanted]
@@ -295,7 +281,7 @@ def test_unsubscribe_decision_matches_mails_keys_on_real_headers(tmp_path: Path,
     from mailctl.engine.commands_intel import cmd_unsubscribe_info
     from tests.fixtures.builders import write_emlx
 
-    _built_store(tmp_path, monkeypatch)
+    _intel_env(tmp_path, monkeypatch)
     emlx = next((tmp_path / "V10").rglob("103.partial.emlx"))
     write_emlx(
         emlx,

@@ -616,11 +616,10 @@ def _guarded_attachment_rows(
     ctx: "ReadContext",
     row: Any,
     parsed: emlx_mod.ParsedEmlx | None,
-    location: locator.EmlxLocation | None,
     payload: dict[str, Any],
 ) -> list[dict[str, Any]]:
     try:
-        return _attachment_rows(ctx, row, parsed, location)
+        return _attachment_rows(ctx, row, parsed)
     except Exception:
         _unreadable(payload, "attachments_unreadable")
         return []
@@ -949,7 +948,7 @@ def cmd_show(argv: list[str]) -> dict[str, Any]:
             payload["bodyFormat"] = fmt
             payload["truncated"] = len(text) > max_chars
             payload["bodyAvailability"] = "available"
-        payload["attachments"] = _guarded_attachment_rows(ctx, row, parsed, location, payload)
+        payload["attachments"] = _guarded_attachment_rows(ctx, row, parsed, payload)
         return payload
     finally:
         ctx.store.close()
@@ -998,7 +997,7 @@ def cmd_info(argv: list[str]) -> dict[str, Any]:
         except Exception:
             payload["headers"] = None
             _unreadable(payload, "headers_unreadable")
-        payload["attachments"] = _guarded_attachment_rows(ctx, row, parsed, location, payload)
+        payload["attachments"] = _guarded_attachment_rows(ctx, row, parsed, payload)
         return payload
     finally:
         ctx.store.close()
@@ -1091,7 +1090,7 @@ def cmd_body(argv: list[str]) -> dict[str, Any]:
             payload["size"] = len(parsed.rfc822)
             return payload
         if args.part:
-            return _body_part(ctx, row, parsed, location, payload, str(args.part), args.max_chars)
+            return _body_part(ctx, row, parsed, payload, str(args.part), args.max_chars)
         text, fmt, _urls = emlx_mod.body_text(parsed.message, html=bool(args.html))
         max_chars = int(args.max_chars)
         payload["body"] = text[:max_chars]
@@ -1109,7 +1108,6 @@ def _body_part(
     ctx: ReadContext,
     row: Any,
     parsed: emlx_mod.ParsedEmlx,
-    location: locator.EmlxLocation | None,
     payload: dict[str, Any],
     part_id: str,
     max_chars: int,
@@ -1130,7 +1128,7 @@ def _body_part(
         payload["truncated"] = len(text) > max_chars
         payload["bodyFormat"] = "html" if part.content_type == "text/html" else "text"
         return payload
-    items = _attachment_rows(ctx, row, parsed, location)
+    items = _attachment_rows(ctx, row, parsed)
     found = _attachment_content(parsed, items, part_id, ATTACHMENT_CONTENT_MAX)
     if found["availability"] == "not_found":
         raise EngineError(f"part not found: {part_id}", code="not_found")
@@ -1316,7 +1314,6 @@ def _attachment_rows(
     ctx: ReadContext,
     row: Any,
     parsed: emlx_mod.ParsedEmlx | None,
-    location: locator.EmlxLocation | None,
 ) -> list[dict[str, Any]]:
     mailbox = ctx.by_id.get(int(row["mailbox"])) if row["mailbox"] is not None else None
     store_uuid = ctx.schema.uuid or ""
@@ -1471,7 +1468,7 @@ def cmd_attachments(argv: list[str]) -> dict[str, Any]:
     try:
         row = _require_one(ctx, args.id)
         location, parsed = _parse_located(ctx, row)
-        items = _attachment_rows(ctx, row, parsed, location)
+        items = _attachment_rows(ctx, row, parsed)
         if args.content:
             attachment = _attachment_content(parsed, items, str(args.part), int(args.max_bytes))
             header = row["message_id_header"] if "message_id_header" in row.keys() else None

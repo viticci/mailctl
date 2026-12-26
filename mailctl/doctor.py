@@ -66,8 +66,7 @@ def _access(host: dict[str, Any]) -> tuple[str | None, dict[str, str] | None]:
 
 
 def _store_from_host(host: dict[str, Any]) -> dict[str, Any]:
-    store = host.get("store") if isinstance(host.get("store"), dict) else {}
-    return store
+    return host.get("store") if isinstance(host.get("store"), dict) else {}
 
 
 def _add(
@@ -265,15 +264,6 @@ def build(*, for_agent: bool = False) -> dict[str, Any]:
     if mode == "direct":
         route = "direct"
         effective_ready = False
-    elif mode == "force":
-        route = "capabilityHost" if (available or installed) else "unavailable"
-        effective_ready = bool(
-            available
-            and protocol == PROTOCOL_VERSION
-            and fda_ok
-            and store_payload.get("readable")
-            and envelope.get("readable")
-        )
     elif available or installed:
         route = "capabilityHost"
         effective_ready = bool(

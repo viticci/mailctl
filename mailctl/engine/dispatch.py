@@ -8,13 +8,12 @@ from typing import Any
 from ..capability_policy import CapabilityPolicyError, validate_hosted_argv
 from ..jsonutil import dumps, emit_error
 from .errors import EngineError, folder_access_error, mail_folder
-from .load import loaded_commands
+from . import load  # noqa: F401 - importing it registers every command
 from .registry import dispatch
 
 
 def execute_hosted(argv: list[str]) -> dict[str, Any]:
     """Return the hosted payload or raise EngineError / CapabilityPolicyError."""
-    loaded_commands()
     try:
         return dispatch(validate_hosted_argv(argv))
     except PermissionError as exc:

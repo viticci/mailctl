@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from mailctl.engine.errors import EngineError
-from mailctl.engine.load import loaded_commands
+from mailctl.engine import load  # noqa: F401 - registers every command
 from mailctl.engine.registry import COMMANDS
 
 HELLO = "<hello.widget@example.test>"  # Row 1 of the synthetic store, in the inbox.
@@ -26,7 +26,6 @@ ARCHIVE = 8
 
 
 def _run(name: str, *argv: str):
-    loaded_commands()
     return COMMANDS[name]([name, *argv])
 
 

@@ -123,14 +123,8 @@ def fake_host(monkeypatch):
 
 def run(verb: str, fake_host, **kwargs) -> tuple[int, dict]:
     """Run one write verb with `--json` and return its exit code and payload."""
-    defaults = {"ids": [], "account": None, "mailbox": None, "json": True}
-    defaults.update(kwargs)
-    args = argparse.Namespace(**defaults)
-    out, err = io.StringIO(), io.StringIO()
-    with redirect_stdout(out), redirect_stderr(err):
-        code = writes.run_write(verb, args, json_mode=True)
-    raw = out.getvalue() or err.getvalue()
-    return code, json.loads(raw)
+    code, out, err = run_streams(verb, fake_host, **kwargs)
+    return code, json.loads(out or err)
 
 
 def run_streams(verb: str, fake_host, **kwargs) -> tuple[int, str, str]:

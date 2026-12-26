@@ -36,7 +36,7 @@ def decode_flags(flags: int | None) -> dict[str, Any]:
     value = int(flags or 0)
     attachment_raw = (value >> 10) & 0x3F
     known = attachment_raw != 63
-    decoded = {
+    return {
         "read": bit_set(value, 0),
         "answered": bit_set(value, 2),
         "flagged": bit_set(value, 4),
@@ -46,7 +46,6 @@ def decode_flags(flags: int | None) -> dict[str, Any]:
         "attachmentCount": 0 if not known else attachment_raw,
         "attachmentCountKnown": known,
     }
-    return decoded
 
 
 def decode_unsubscribe_type(value: Any) -> dict[str, Any] | None:

@@ -30,17 +30,15 @@ def test_the_host_refuses_a_relative_save_folder(monkeypatch):
 # caller's folder and write into it, so any process of the user could have
 # the host write files where that process itself could not.
 
-import os
 from pathlib import Path
 
 from mailctl.engine import safefs
 from mailctl.engine.errors import EngineError, UsageError
-from mailctl.engine.load import loaded_commands
+from mailctl.engine import load  # noqa: F401 - registers every command
 from mailctl.engine.registry import COMMANDS
 
 
 def _attachments(*argv):
-    loaded_commands()
     return COMMANDS["attachments"](["attachments", *argv])
 
 

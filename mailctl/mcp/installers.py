@@ -435,29 +435,18 @@ def uninstall_client(client: str, *, dry_run: bool = False) -> dict[str, Any]:
         return {"client": client, "ok": False, "error": _cli_error(result)}
     if client == "claude-desktop":
         path = Path.home() / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"
-        if dry_run:
-            return {"client": client, "ok": True, "dryRun": True}
-        merged = _merge_json(path, {}, remove=True)
-        if merged["ok"]:
-            preferences.remove_mcp_client(client)
-        return {"client": client, **merged}
-    if client == "grok-build":
+    elif client == "grok-build":
         path = _grok_build_config()
-        if dry_run:
-            return {"client": client, "ok": True, "dryRun": True}
-        merged = _merge_json(path, {}, remove=True)
-        if merged["ok"]:
-            preferences.remove_mcp_client(client)
-        return {"client": client, **merged}
-    if client == "antigravity":
+    elif client == "antigravity":
         path = _antigravity_config()
-        if dry_run:
-            return {"client": client, "ok": True, "dryRun": True}
-        merged = _merge_json(path, {}, remove=True)
-        if merged["ok"]:
-            preferences.remove_mcp_client(client)
-        return {"client": client, **merged}
-    return {"client": client, "ok": False, "error": f"unknown client {client}"}
+    else:
+        return {"client": client, "ok": False, "error": f"unknown client {client}"}
+    if dry_run:
+        return {"client": client, "ok": True, "dryRun": True}
+    merged = _merge_json(path, {}, remove=True)
+    if merged["ok"]:
+        preferences.remove_mcp_client(client)
+    return {"client": client, **merged}
 
 
 def install_detected(*, yes: bool, dry_run: bool) -> dict[str, Any]:

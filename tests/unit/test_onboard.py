@@ -109,14 +109,18 @@ def test_parser_has_onboard_and_mcp_tailscale_flags() -> None:
     assert parser.parse_args(["mcp", "token", "--rotate"]).rotate is True
 
 
-def test_interactive_flow_asks_per_app_and_offers_tailscale(monkeypatch, tmp_path, capsys) -> None:
-    ready = {
+def _tailscale_ready() -> dict[str, object]:
+    return {
         "installed": True,
         "ready": True,
         "https": True,
         "configured": False,
         "hostname": "mac.example.ts.net",
     }
+
+
+def test_interactive_flow_asks_per_app_and_offers_tailscale(monkeypatch, tmp_path, capsys) -> None:
+    ready = _tailscale_ready()
     code, installs = _run(
         monkeypatch,
         tmp_path,
@@ -141,13 +145,7 @@ def test_declining_everything_leaves_hints_that_work_when_typed(monkeypatch, tmp
     monkeypatch.setenv("MAILCTL_BIN_DIR", str(command.parent))
     monkeypatch.setenv("PATH", f"/usr/bin:{command.parent}" if on_path else "/usr/bin")
     typed = "mailctl" if on_path else str(command)
-    ready = {
-        "installed": True,
-        "ready": True,
-        "https": True,
-        "configured": False,
-        "hostname": "mac.example.ts.net",
-    }
+    ready = _tailscale_ready()
     code, installs = _run(
         monkeypatch,
         tmp_path,
@@ -212,13 +210,7 @@ def test_tailscale_explains_missing_https_and_already_serving(monkeypatch, tmp_p
 
 
 def test_no_tailscale_and_no_mcp_skip_those_steps(monkeypatch, tmp_path, capsys) -> None:
-    ready = {
-        "installed": True,
-        "ready": True,
-        "https": True,
-        "configured": False,
-        "hostname": "mac.example.ts.net",
-    }
+    ready = _tailscale_ready()
     code, installs = _run(
         monkeypatch,
         tmp_path,
