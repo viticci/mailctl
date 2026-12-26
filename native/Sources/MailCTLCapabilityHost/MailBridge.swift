@@ -393,6 +393,9 @@ enum MailBridge {
 
     private struct Located {
         let message: Message
+        /// Mail's own `message id` for it, which can differ from the
+        /// Envelope Index's (WriteOutcome.sameMessage).
+        let mailsId: String
         let account: Account?
         let accountId: String
         let accountName: String
@@ -549,11 +552,17 @@ enum MailBridge {
                 try stopIfUnanswered(app)
                 continue
             }
-            guard forms.contains(where: { $0.caseInsensitiveCompare(found) == .orderedSame }) else {
+            let asked = (target["messageId"] as? String) ?? ""
+            let same = WriteOutcome.sameMessage(asked: asked, mails: found) {
+                readBack(app) { message.allHeaders ?? "" }
+            }
+            guard same else {
+                try stopIfUnanswered(app)
                 throw Failure(
                     code: "message_not_found",
                     message: (
-                        "The id \(row) names a different message in Apple Mail now. " +
+                        "The id \(row) names a different message in Apple Mail now. MailCTL read the Message-ID " +
+                        "\(asked), and Mail says \(found). " +
                         "List the mailbox again and use the id it prints."
                     )
                 )
@@ -574,6 +583,7 @@ enum MailBridge {
                 }
                 return Located(
                     message: message,
+                    mailsId: found,
                     account: account,
                     accountId: accountId,
                     accountName: accountName ?? "",
@@ -592,6 +602,7 @@ enum MailBridge {
             let owner = box?.account
             return Located(
                 message: message,
+                mailsId: found,
                 account: owner,
                 accountId: MailCTLAccountID(owner) ?? "",
                 accountName: owner?.name ?? accountName ?? "",
@@ -651,6 +662,7 @@ enum MailBridge {
                     if let message = firstMessage(in: entry.box, messageId: form) {
                         return Located(
                             message: message,
+                            mailsId: form,
                             account: account,
                             accountId: MailCTLAccountID(account) ?? "",
                             accountName: name,
@@ -858,11 +870,12 @@ enum MailBridge {
             // over a minute when this was first written. Asking by row number
             // does not answer it either: Mail finds a row wherever it is filed.
             if let source {
-                let forms = identifierForms((target["messageId"] as? String) ?? "")
-                // A search Mail failed to answer finds nothing, which would
-                // read as proof that the message left.
+                // Mail searches its own `message id`, so ask for that one: a
+                // search for an id Mail does not use finds nothing. So does a
+                // search Mail failed to answer. Either would read as proof
+                // that the message left.
                 let stillThere = readBack(app) {
-                    forms.contains { firstMessage(in: source.box, messageId: $0) != nil }
+                    firstMessage(in: source.box, messageId: located.mailsId) != nil
                 }
                 let left = stillThere == false
                 row["verified"] = left

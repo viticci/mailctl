@@ -502,6 +502,39 @@ enum WriteOutcome {
         return values
     }
 
+    // MARK: - Which message this is
+
+    /// Whether the message Mail answered with is the one the caller asked for.
+    ///
+    /// `asked` is the Envelope Index's Message-ID, `mails` is what Mail's
+    /// scripting calls the message's id. They are two readings of one header
+    /// and differ in two ways seen on macOS 26.5.2 (issue #5):
+    ///
+    /// - A message sent again by a mail gateway or a "redirect" carries a
+    ///   `Resent-Message-ID` header. Mail's scripting gives that one; the
+    ///   index keeps `Message-ID`.
+    /// - For `<<id>>` the index keeps the doubled brackets and Mail drops them.
+    ///
+    /// So when the two differ, the message's own `Message-ID` header decides.
+    /// `headers` reads the header block from Mail, and only then. Anything
+    /// but the same id there is another message.
+    static func sameMessage(asked: String, mails: String, headers: () -> String?) -> Bool {
+        let wanted = bareIdentifier(asked)
+        guard !wanted.isEmpty else { return false }
+        if bareIdentifier(mails) == wanted { return true }
+        guard let own = headers().flatMap({ headerValues("Message-ID", in: $0).first }) else { return false }
+        return bareIdentifier(own) == wanted
+    }
+
+    /// A Message-ID without the brackets around it, in one case. Mail's
+    /// scripting reads a header's UTF-8 as Latin-1, so an id that is UTF-8
+    /// read that way is put right first.
+    private static func bareIdentifier(_ raw: String) -> String {
+        let text = raw.data(using: .isoLatin1).flatMap { String(data: $0, encoding: .utf8) } ?? raw
+        let around = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "<>"))
+        return text.trimmingCharacters(in: around).lowercased()
+    }
+
     // MARK: - Time
 
     /// Whether the caller has stopped waiting. Nil is a caller with no

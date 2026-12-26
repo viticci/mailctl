@@ -310,6 +310,12 @@ A change takes two steps, with a different permission behind each.
    the message in the destination. It looks again for up to three seconds
    before it says otherwise.
 
+The Message-ID check in step 2 compares the index's id with the one Mail's
+scripting gives. For a message that a mail gateway sent on, Mail gives its
+`Resent-Message-ID` instead. When the two differ, the host reads the message's
+own `Message-ID` header from Mail and goes on only if that is the id it was
+asked for.
+
 The client never sends an Apple Event itself, and the host never writes Mail's
 files. A moved message gets a new id, so list again before you use it.
 

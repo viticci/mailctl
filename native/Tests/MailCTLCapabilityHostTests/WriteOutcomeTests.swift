@@ -370,6 +370,37 @@ import Testing
         #expect(short.problems == ["The draft is missing To recipients: ada@example.test."])
     }
 
+    // MARK: - Which message this is (issue #5)
+
+    /// Mail's id is the header's in all but a few messages, so the headers are not read.
+    @Test(arguments: [("<a@x>", "a@x"), ("a@x", "<A@X>"), ("<<a@x>>", "a@x"), ("<<a-С@x>>", "a-Ð¡@x")])
+    func oneMessageIDReadTwoWaysIsTheSameMessage(asked: String, mails: String) {
+        var reads = 0
+        #expect(WriteOutcome.sameMessage(asked: asked, mails: mails) { reads += 1; return nil })
+        #expect(reads == 0)
+    }
+
+    @Test func aMessageSentAgainIsKnownByItsOwnMessageID() {
+        let headers = "Resent-Message-ID: <gateway@relay>\r\nSubject: Hi\r\nMessage-ID:\r\n <a@x>\r\n"
+        #expect(WriteOutcome.sameMessage(asked: "<a@x>", mails: "gateway@relay") { headers })
+        // The row now holds another message, and it too was sent again.
+        #expect(!WriteOutcome.sameMessage(asked: "<b@x>", mails: "gateway@relay") { headers })
+    }
+
+    /// Naming the wanted id anywhere but in the first `Message-ID` header proves nothing.
+    @Test(arguments: [
+        "Message-ID: <b@x>\r\nIn-Reply-To: <a@x>\r\n",
+        "Message-ID: <b@x>\r\nMessage-ID: <a@x>\r\n",
+        "Resent-Message-ID: <a@x>\r\n",
+        "Message-ID: <a@x> <b@x>\r\n",
+        "",
+    ])
+    func anotherMessageIsStillRefused(headers: String) {
+        #expect(!WriteOutcome.sameMessage(asked: "<a@x>", mails: "b@x") { headers })
+        #expect(!WriteOutcome.sameMessage(asked: "<a@x>", mails: "b@x") { nil })
+        #expect(!WriteOutcome.sameMessage(asked: "<>", mails: "<>") { headers })
+    }
+
     // MARK: - The caller's time
 
     @Test func timeIsUpOnlyPastADeadline() {
