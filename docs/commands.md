@@ -1134,7 +1134,7 @@ outcome is kept for seven days.
 **Some recipients see the text as a quotation.** Mail puts any text a
 script gives it inside a quote block, in a new draft, a reply and a
 forward alike. MailCTL can't turn that off. The draft looks normal in
-Mail. Once you send it:
+Mail on the Mac. On another device, or once you send it:
 
 - An app that uses the formatting Mail wrote can show normal text.
 - An app that drops that formatting can indent the whole message or
