@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta, timezone
+from decimal import Context, Decimal
 from typing import Any
 
 _ISO_Z = "%Y-%m-%dT%H:%M:%SZ"
@@ -98,15 +99,18 @@ def parse_age(text: str) -> int:
 
 
 def parse_size(text: str) -> int:
+    """`10k` / `1.5mb` / `2MiB` → bytes. Part of a byte is dropped."""
     match = _SIZE.fullmatch(text.strip())
     if not match:
         raise ValueError(f"invalid size: {text!r}")
-    amount = float(match.group(1))
+    # Decimal, because 1.001 * 1000 in floating point is just under 1001.
+    digits = match.group(1)
     suffix = (match.group(2) or "").lower()
     try:
-        size = amount * _SIZE_MULT[suffix]
+        # Precision for every digit typed, plus the 13 of the largest unit.
+        size = Context(prec=len(digits) + 13).multiply(Decimal(digits), _SIZE_MULT[suffix])
     except KeyError as exc:
         raise ValueError(f"invalid size: {text!r}") from exc
-    if not size < 2**63:  # also refuses inf
+    if not size < 2**63:
         raise ValueError(f"size out of range: {text.strip()[:40]!r}")
     return int(size)

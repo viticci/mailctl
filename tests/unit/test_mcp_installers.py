@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -804,7 +805,16 @@ def test_config_snippet_toml_names_the_server_table(home):
     snippet = installers.config_snippet(fmt="toml")
     assert snippet["format"] == "toml"
     assert snippet["text"].startswith(f"[mcp_servers.{SERVER_NAME}]")
-    assert str(home / "bin" / "mailctl") in snippet["text"]
+    server = {"command": str(home / "bin" / "mailctl"), "args": ["mcp", "serve"]}
+    assert tomllib.loads(snippet["text"]) == {"mcp_servers": {SERVER_NAME: server}}
+
+
+@pytest.mark.parametrize("folder", ['Jean "JJ"', "back\\nslash", "📷 Café", "del\x7f\ttab"])
+def test_config_snippet_toml_reads_back_as_the_same_command(home, monkeypatch, folder):
+    launcher = home / folder / "mailctl"
+    monkeypatch.setenv("MAILCTL_MCP_LAUNCHER", str(launcher))
+    server = tomllib.loads(installers.config_snippet(fmt="toml")["text"])["mcp_servers"][SERVER_NAME]
+    assert server == {"command": str(launcher), "args": ["mcp", "serve"]}
 
 
 def test_config_snippet_for_tailscale_says_how_to_set_it_up(home, monkeypatch):

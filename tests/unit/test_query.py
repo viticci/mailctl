@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
 from mailctl.engine.query import QueryContext, QueryError, compile_query, tokenize
@@ -102,6 +104,21 @@ def test_size_suffixes():
     assert larger.params == [10_000]
     smaller = compile_query("smaller:1mb", _ctx())
     assert smaller.params == [1_000_000]
+
+
+@pytest.mark.parametrize("size", ["1.001k", "0.001001m", "1001", "1001b", "1.0019k"])
+def test_every_spelling_of_a_size_selects_the_same_messages(size):
+    """1.001k used to become 1000 bytes, one short. Part of a byte is still dropped, so 1.0019k is 1001."""
+    with sqlite3.connect(":memory:") as conn:
+        conn.execute("CREATE TABLE messages (size INTEGER)")
+        conn.executemany("INSERT INTO messages VALUES (?)", [(1000,), (1001,), (1002,)])
+
+        def matches(text):
+            compiled = compile_query(text, _ctx())
+            return [row[0] for row in conn.execute(f"SELECT size FROM messages WHERE {compiled.clause()}", compiled.params)]
+
+        assert matches(f"larger:{size}") == [1002]
+        assert matches(f"smaller:{size}") == [1000]
 
 
 def test_missing_optional_column_disables_predicate(tmp_path, monkeypatch):

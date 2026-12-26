@@ -10,6 +10,7 @@ from mailctl.engine.emlx import (
     parse_emlx_bytes,
     parse_emlx_path,
     parse_vevents,
+    snippet,
 )
 from tests.fixtures.builders import write_emlx
 
@@ -273,6 +274,15 @@ def test_a_url_followed_by_200_kb_of_brackets_is_trimmed_in_linear_time():
 @pytest.mark.parametrize("charset", ["undefined", "idna", "punycode", "unicode_escape", "raw-unicode-escape", "base64", "rot13", "no-such-charset", "\x00"])
 def test_a_charset_that_is_not_a_mail_text_codec_reads_as_utf8(charset):
     assert decode_payload("café \\N{x} -abc".encode(), charset) == "café \\N{x} -abc"
+
+
+@pytest.mark.parametrize("before", ["I" * 100, "İ" * 100, "İ" * 5 + "x" * 200])
+def test_a_snippet_shows_the_match_after_letters_that_grow_in_lowercase(before):
+    """İ becomes two characters in lowercase, which used to push the excerpt past the match."""
+    text = f"{before} Invoice {'x' * 200}"
+    start = text.index("Invoice")
+    assert snippet(text, ["invoice"]) == f"…{text[start - 80:start + 80]}…"
+    assert snippet("İstanbul", ["i̇stanbul"]) == "İstanbul"
 
 
 def test_mail_charsets_still_decode():

@@ -549,7 +549,9 @@ def config_snippet(*, client: str = "generic", fmt: str = "json") -> dict[str, A
         return {"format": "tailscale", "text": tailscale.snippet_text(config), **tailscale.remote_snippets(config)}
     entry = {SERVER_NAME: {"command": str(launcher), "args": ["mcp", "serve"]}}
     if fmt == "toml":
-        text = f'[mcp_servers.{SERVER_NAME}]\ncommand = "{launcher}"\nargs = ["mcp", "serve"]\n'
+        # A JSON string is also a TOML string, except that TOML wants DEL escaped.
+        command = json.dumps(str(launcher), ensure_ascii=False).replace("\x7f", "\\u007f")
+        text = f'[mcp_servers.{SERVER_NAME}]\ncommand = {command}\nargs = ["mcp", "serve"]\n'
         return {"format": "toml", "text": text, "entry": entry}
     return {
         "format": "json",

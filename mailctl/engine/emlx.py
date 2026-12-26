@@ -598,6 +598,19 @@ def _vevent_json(fields: dict[str, str]) -> dict[str, Any]:
     }
 
 
+def _original_index(text: str, lowered_index: int) -> int:
+    """Where in `text` the character at `lowered_index` of `text.lower()` came from.
+
+    The two differ after a letter that grows in lowercase, as İ does.
+    """
+    end = 0
+    for index, char in enumerate(text):
+        end += len(char.lower())
+        if lowered_index < end:
+            return index
+    return len(text)
+
+
 def snippet(text: str, terms: Iterable[str], *, radius: int = 80) -> str:
     lowered = text.lower()
     index = -1
@@ -610,6 +623,8 @@ def snippet(text: str, terms: Iterable[str], *, radius: int = 80) -> str:
     if index < 0:
         clipped = text[: radius * 2].strip()
         return clipped
+    if len(lowered) != len(text):
+        index = _original_index(text, index)
     start = max(0, index - radius)
     end = min(len(text), index + radius)
     piece = text[start:end].strip()
