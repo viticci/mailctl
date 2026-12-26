@@ -2,7 +2,7 @@
 
 All notable changes to MailCTL are recorded here. MailCTL uses semantic versioning.
 
-## Unreleased
+## 1.1.2 – 2026-12-26
 
 - **MailCTL tells you when a draft needs a fix before you send it.** Apple Mail saves text it gets from a script as a quotation, so some recipients see your own words as quoted text. MailCTL can't turn that off. The result of a new draft, a reply or a forward now says how to fix it in Mail: click in the text, choose Edit > Select All, then Format > Quote Level > Decrease. The AI tools and the command guide say so too ([#3](https://github.com/viticci/mailctl/issues/3)).
 
