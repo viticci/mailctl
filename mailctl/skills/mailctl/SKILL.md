@@ -298,6 +298,9 @@ way.
   draft. `status: "partial"` with `created: true` means the draft exists with
   something missing or unconfirmed. Report it; do not make another draft to
   fix it.
+- Mail saves a draft's text as a quotation, and some recipients see it as one.
+  When the result has `beforeSending`, tell the user what it says before they
+  send.
 - A draft's result has no id, because Mail renumbers a draft each time it
   saves it. Find it again with `mailbox:drafts subject:"..."`.
 - Templates are MailCTL's own files. Preview one first (`mailctl_templates`

@@ -342,6 +342,28 @@ def test_the_same_request_id_returns_the_draft_already_made(host):
     assert second["draft"] == first["draft"]
 
 
+@pytest.mark.parametrize(
+    ("verb", "fields"),
+    [
+        ("draft-create", {"to": ["ada@example.test"], "subject": "Hi", "body": "Hello"}),
+        ("reply-draft", {"id": "11"}),
+        ("forward-draft", {"id": "11", "to": ["bob@example.test"]}),
+    ],
+)
+def test_a_draft_with_text_says_how_to_unquote_it_and_stays_ok(host, verb, fields):
+    _, saved = call(verb, request_id="r-1", **fields)
+    assert "Format > Quote Level > Decrease" in saved["beforeSending"]
+    assert saved["status"] == "ok"
+    assert "warnings" not in saved and "note" not in saved
+    _, again = call(verb, request_id="r-1", **fields)
+    assert again["beforeSending"] == saved["beforeSending"]
+
+
+def test_a_draft_without_text_has_nothing_to_unquote(host):
+    _, saved = call("draft-create", to=["ada@example.test"], subject="Hi")
+    assert "beforeSending" not in saved
+
+
 def test_a_request_id_is_not_reused_for_a_different_draft(host):
     call("draft-create", to=["ada@example.test"], subject="Hi", request_id="r-2")
     status, payload = call("draft-create", to=["ada@example.test"], subject="Other", request_id="r-2")

@@ -1060,6 +1060,9 @@ seconds. Mail can take that long to put a large file in a draft.
 - If Mail saved the draft and did not confirm closing it afterwards,
   `warnings` says so and `status` is `partial`. The draft exists; look
   at it in Drafts.
+- `beforeSending` says how to stop the text from showing as a
+  quotation. It is there whenever the draft has text, and does not
+  change `status`. See the end of this section.
 - `threaded` (replies only) says the draft names the original in
   In-Reply-To.
 - `source` (replies and forwards) is the message the draft was built
@@ -1128,10 +1131,23 @@ outcome is kept for seven days.
   (`mail_refused`, for one) when it did not. Look in Drafts in both
   cases.
 
-**How the drafts look.** Mail saves these drafts as HTML with an empty
-plain-text part, and `mailctl body` reads the HTML. Some mail clients
-show the text as a quotation once it is sent. MailCTL writes plain text
-only.
+**Some recipients see the text as a quotation.** Mail puts any text a
+script gives it inside a quote block, in a new draft, a reply and a
+forward alike. MailCTL can't turn that off. The draft looks normal in
+Mail. Once you send it:
+
+- An app that uses the formatting Mail wrote can show normal text.
+- An app that drops that formatting can indent the whole message or
+  draw a quote bar next to it.
+- The plain-text version has `> ` before every line.
+
+To fix a draft before you send it, open it in Mail, click in the text,
+choose Edit > Select All, then Format > Quote Level > Decrease. The
+quoted original in a reply keeps its `> ` lines, because MailCTL writes
+those as text. The result says how to do this in `beforeSending`.
+
+MailCTL writes plain text only. Until you send it, a draft's own
+plain-text part is empty, and `mailctl body` reads the HTML.
 
 ### `template`
 

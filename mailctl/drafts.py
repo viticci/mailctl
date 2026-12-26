@@ -57,6 +57,14 @@ from .writes import (
 )
 
 DRAFT_VERBS = frozenset({"draft-create", "reply-draft", "forward-draft"})
+# Goes in every result whose draft has text. Mail puts text that arrives over
+# an Apple Event in a quote block, and no scripting command avoids it
+# (NOTES-FOR-BUILDERS.md D7). It is not a warning: the draft is complete.
+BEFORE_SENDING = (
+    "Apple Mail saved the text as a quotation, and some recipients will see it as one. To fix it before "
+    "you send, open the draft in Mail, click in the text, choose Edit > Select All, then Format > Quote "
+    "Level > Decrease."
+)
 
 MAX_ATTACHMENTS = 20
 # Gmail refuses a message over 25 MB and iCloud one over 20 MB, and base64
@@ -865,8 +873,9 @@ def _print_human(payload: dict[str, Any]) -> None:
         print(f"      + {clean(str(row.get('name')))}  {row.get('bytes')} bytes")
     for line in payload.get("warnings") or []:
         print(f"note: {line}")
-    if payload.get("note"):
-        print(f"note: {payload['note']}")
+    for key in ("note", "beforeSending"):
+        if payload.get(key):
+            print(f"note: {payload[key]}")
 
 
 def _emit(payload: dict[str, Any], json_mode: bool) -> None:
@@ -979,6 +988,8 @@ def run_draft(verb: str, args: argparse.Namespace, *, json_mode: bool) -> int:
             payload["status"] = "partial"
     if context.get("template"):
         payload["template"] = context["template"]
+    if request["draft"].get("body") or request["draft"].get("content"):
+        payload["beforeSending"] = BEFORE_SENDING
     if request_id:
         payload["requestId"] = request_id
         try:

@@ -396,6 +396,11 @@ _REQUEST_ID = string_prop(
 # The rule mailctl/templates.py applies to a template's name. A name never
 # starts with "-", so it cannot be read as an option.
 _TEMPLATE_NAME = r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$"
+# Ends the description of each draft tool (NOTES-FOR-BUILDERS.md D7).
+_QUOTED_BY_MAIL = (
+    "Mail saves the text as a quotation, and some recipients see it as one. Tell the person "
+    "before they send, with the fix: in the draft, Select All, then Format > Quote Level > Decrease."
+)
 _ATTACHMENTS = array_prop("Files to attach.", items=ATTACHMENT_ITEM, max_items=20)
 _TEMPLATE_VARIABLES = object_prop(
     "Placeholder values, as {\"name\": \"value\"}.",
@@ -848,7 +853,7 @@ TOOLS: list[ToolSpec] = [
             "template and variables (see mailctl_templates); every placeholder must have a value. "
             "A field you leave out or send empty keeps the template's value, so an empty to, cc or "
             "bcc does not remove its recipients. "
-            "Attachments are read back from the saved draft."
+            "Attachments are read back from the saved draft. " + _QUOTED_BY_MAIL
         ),
         input_schema=object_schema(
             {
@@ -876,7 +881,7 @@ TOOLS: list[ToolSpec] = [
             "Save a reply to one message as a draft in Apple Mail. Never sent. Mail sets the "
             "subject, the recipients (Reply-To before From; with all, everyone else too, minus the "
             "person's own addresses) and the headers that thread the reply. body goes above a "
-            "quote of the original. Refused for a message that is itself a draft."
+            "quote of the original. Refused for a message that is itself a draft. " + _QUOTED_BY_MAIL
         ),
         input_schema=object_schema(
             {
@@ -907,7 +912,7 @@ TOOLS: list[ToolSpec] = [
         description=(
             "Save a forward of one message as a draft in Apple Mail. Never sent. The original's "
             "headers and text follow body, and its downloaded attachments are carried along; the "
-            "result names any it could not carry. Refused for a message that is itself a draft."
+            "result names any it could not carry. Refused for a message that is itself a draft. " + _QUOTED_BY_MAIL
         ),
         input_schema=object_schema(
             {
