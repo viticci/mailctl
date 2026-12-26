@@ -19,6 +19,8 @@ import sys
 
 import pytest
 
+from mailctl.mcp.jsonrpc import INVALID_PARAMS
+
 # Tools that read the store. `doctor` and `capabilities` run client side and
 # probe the Capability Host, so they are not part of this check.
 DATA_TOOLS = {
@@ -157,13 +159,10 @@ def test_run_tool_refuses_a_reserved_write(mcp):
 def test_run_tool_refuses_index_build(mcp):
     """`mailctl_run` must not be a way to start a long write job."""
     response = mcp.request("tools/call", {"name": "mailctl_run", "arguments": {"args": ["index", "build"]}})
-    result = response.get("result") or {}
-    content = result.get("content") or []
-    refused = bool(response.get("error")) or bool(result.get("isError"))
-    if not refused and content:
-        body = json.loads(content[0]["text"])
-        refused = body.get("exitCode", body.get("exit_code")) != 0
-    assert refused, "mailctl_run allowed `index build`"
+    assert response.get("error") == {
+        "code": INVALID_PARAMS,
+        "message": "mailctl_run refuses `mailctl index build|update|drop`",
+    }, f"mailctl_run did not refuse `index build`: {response}"
 
 
 def test_search_accepts_a_leading_negation(mcp):

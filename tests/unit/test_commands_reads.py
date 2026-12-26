@@ -9,7 +9,7 @@ from mailctl.engine.errors import EngineError, UsageError
 from mailctl.engine.load import loaded_commands
 from mailctl.engine.registry import COMMANDS
 
-def test_every_hosted_read_has_exactly_one_handler():
+def test_the_handlers_cover_exactly_the_hosted_reads():
     loaded_commands()
     assert set(COMMANDS) == HOSTED_READ_COMMANDS
 
@@ -55,8 +55,10 @@ def test_search_and_invalid_query(mail_env):
 
 def test_unread_flagged_drafts(mail_env):
     unread = _run("unread")
+    assert 1 in {item["id"] for item in unread["messages"]}
     assert all(item["unread"] for item in unread["messages"])
     flagged = _run("flagged")
+    assert 2 in {item["id"] for item in flagged["messages"]}
     assert all(item["flagged"] for item in flagged["messages"])
     drafts = _run("drafts")
     ids = {item["id"] for item in drafts["messages"]}
