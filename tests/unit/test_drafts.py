@@ -359,6 +359,18 @@ def test_a_draft_with_text_says_how_to_unquote_it_and_stays_ok(host, verb, field
     assert again["beforeSending"] == saved["beforeSending"]
 
 
+def test_a_result_recorded_before_the_advice_existed_replays_with_it(host):
+    fields = {"to": ["ada@example.test"], "subject": "Hi", "body": "Hello", "request_id": "r-1"}
+    call("draft-create", **fields)
+    (record,) = drafts._requests_dir().glob("*.json")
+    stored = json.loads(record.read_text())
+    del stored["payload"]["beforeSending"]
+    record.write_text(json.dumps(stored))
+    _, again = call("draft-create", **fields)
+    assert again["replayed"] is True and again["status"] == "ok"
+    assert again["beforeSending"] == drafts.BEFORE_SENDING
+
+
 def test_a_draft_without_text_has_nothing_to_unquote(host):
     _, saved = call("draft-create", to=["ada@example.test"], subject="Hi")
     assert "beforeSending" not in saved

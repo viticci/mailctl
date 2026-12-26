@@ -916,13 +916,15 @@ def run_draft(verb: str, args: argparse.Namespace, *, json_mode: bool) -> int:
                 )
         if staged:
             request["draft"]["attachments"] = [row["path"] for row in staged]
+        has_text = request["draft"].get("body") or request["draft"].get("content")
+        advice = {"beforeSending": BEFORE_SENDING} if has_text else {}
         if request_id:
             summary = {"verb": verb, "subject": request["draft"].get("subject")}
             answered = source_identity(context["source"]) if context.get("source") else None
             content = _content_fingerprint(verb, request, staged)
             replay = begin_request(request_id, _fingerprint(content, answered), summary, answered, content=content)
             if replay is not None:
-                _emit({**replay, "replayed": True}, json_mode)
+                _emit({**replay, **advice, "replayed": True}, json_mode)
                 return 0
             claimed = True
         try:
@@ -988,8 +990,7 @@ def run_draft(verb: str, args: argparse.Namespace, *, json_mode: bool) -> int:
             payload["status"] = "partial"
     if context.get("template"):
         payload["template"] = context["template"]
-    if request["draft"].get("body") or request["draft"].get("content"):
-        payload["beforeSending"] = BEFORE_SENDING
+    payload.update(advice)
     if request_id:
         payload["requestId"] = request_id
         try:
