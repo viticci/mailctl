@@ -222,7 +222,8 @@ def command_folders(locations):
     except (OSError, plistlib.InvalidFileException, LookupError, TypeError):
         pass
     on_path = map(Path, filter(os.path.isabs, os.environ.get("PATH", "").split(os.pathsep)))
-    folders += [folder for folder in on_path if there(folder / OLD_RECORD)]
+    # PATH can have a folder only root can open. `lexists` says no there, and `there` raises.
+    folders += [folder for folder in on_path if os.path.lexists(folder / OLD_RECORD)]
     return list({folder.resolve(): folder for folder in reversed(folders)}.values())[::-1]
 
 

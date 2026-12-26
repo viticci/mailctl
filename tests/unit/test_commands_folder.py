@@ -274,6 +274,16 @@ def test_mail_never_takes_the_place_of_the_systems_where_it_did_not_before(mac, 
     assert os.readlink(mac.bin / "mail") == str(mac.new / "mailctl")
 
 
+def test_a_folder_on_path_that_only_root_can_open_is_passed_over(mac, monkeypatch):
+    mac.old()
+    closed = mac.home / "closed"
+    closed.mkdir(mode=0o000)
+    monkeypatch.setenv("PATH", f"/usr/bin:{closed}:{mac.new}")
+    assert mac.install("1.2.0") == 0
+    assert_moved(mac)
+    mac.uninstall()
+
+
 # --- links that are there already -----------------------------------------------------
 
 
